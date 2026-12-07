@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { BadgeCheck, ChevronRight, Clock, MapPin, MessageSquare, ShieldCheck, ShoppingCart, Star } from "lucide-react";
 import ProductCard from "../components/ProductCard";
@@ -23,9 +23,18 @@ export default function ProductPage() {
   const [qty, setQty] = useState(product?.moq ?? 1);
   const [open, setOpen] = useState(false);
   const [body, setBody] = useState("");
-  const { user, addToCart, sendMessage, notify } = useStore();
+  const { user, addToCart, sendMessage, recordProductView, notify } = useStore();
   const navigate = useNavigate();
+  const viewedIdRef = useRef(null);
   useDocumentTitle(product ? `${product.title} — store.pk` : "Product not found — store.pk");
+
+  useEffect(() => {
+    if (!product) return;
+    setQty(product.moq);
+    if (viewedIdRef.current === product.id) return;
+    viewedIdRef.current = product.id;
+    recordProductView(product.id);
+  }, [product, recordProductView]);
 
   if (!product) {
     return (

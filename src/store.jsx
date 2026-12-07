@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useMemo, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 
 const KEY = "storepk-state-v1";
 
@@ -24,6 +24,7 @@ const empty = {
   messages: [],
   rfqs: [],
   applications: [],
+  productViews: {},
   superadminConfigured: false,
 };
 
@@ -84,6 +85,20 @@ export function StoreProvider({ children }) {
     return () => clearTimeout(timer);
   }, [toast]);
 
+  const recordProductView = useCallback((productId) => {
+    if (!productId) return;
+    setState((current) => {
+      const prevViews = current.productViews || {};
+      return {
+        ...current,
+        productViews: {
+          ...prevViews,
+          [productId]: (prevViews[productId] || 0) + 1,
+        },
+      };
+    });
+  }, []);
+
   const api = useMemo(() => {
     function notify(title, description) {
       setToast({ title, description });
@@ -119,21 +134,33 @@ export function StoreProvider({ children }) {
       return state.users.some((user) => user.email.trim().toLowerCase() === normalizedEmail);
     }
 
-    function resetPassword(email, password) {
+    function resetPassword(email, password, { autoSignIn = false } = {}) {
       const normalizedEmail = email.trim().toLowerCase();
       if (!normalizedEmail) return { ok: false, error: "Enter your account email." };
       if (!password || password.length < 8) return { ok: false, error: "Password must be at least 8 characters." };
-      const exists = state.users.some((user) => user.email.trim().toLowerCase() === normalizedEmail);
-      if (!exists) return { ok: false, error: "We couldn't find an account with that email." };
+      const targetUser = state.users.find((user) => user.email.trim().toLowerCase() === normalizedEmail);
+      if (!targetUser) return { ok: false, error: "We couldn't find an account with that email." };
       setState((current) => {
-        const users = current.users.map((user) =>
-          user.email.trim().toLowerCase() === normalizedEmail ? { ...user, password } : user
-        );
-        const user =
-          current.user?.email.trim().toLowerCase() === normalizedEmail ? { ...current.user, password } : current.user;
+        let updatedTarget = null;
+        const users = current.users.map((user) => {
+          if (user.email.trim().toLowerCase() === normalizedEmail) {
+            updatedTarget = { ...user, password };
+            return updatedTarget;
+          }
+          return user;
+        });
+        const user = autoSignIn
+          ? updatedTarget ?? current.user
+          : current.user?.email.trim().toLowerCase() === normalizedEmail
+            ? { ...current.user, password }
+            : current.user;
         return { ...current, users, user };
       });
-      notify("Password updated", "You can sign in with your new password.");
+      if (autoSignIn) {
+        notify("Successfully signed in", `Password updated and signed in as ${targetUser.email}.`);
+      } else {
+        notify("Password updated", `Password updated for ${targetUser.email}.`);
+      }
       return { ok: true };
     }
 
@@ -259,7 +286,7 @@ export function StoreProvider({ children }) {
     };
   }, [state]);
 
-  const value = { ...state, ...api, toast, dismissToast: () => setToast(null) };
+  const value = { ...state, ...api, recordProductView, toast, dismissToast: () => setToast(null) };
   return <StoreContext.Provider value={value}>{children}</StoreContext.Provider>;
 }
 

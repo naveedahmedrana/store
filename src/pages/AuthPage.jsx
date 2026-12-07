@@ -296,7 +296,7 @@ export default function AuthPage() {
 }
 
 export function ResetPage() {
-  const { user, resetPassword, notify } = useStore();
+  const { resetPassword, notify } = useStore();
   const [params] = useSearchParams();
   const [email, setEmail] = useState(params.get("email") ?? "");
   const [password, setPassword] = useState("");
@@ -332,18 +332,14 @@ export function ResetPage() {
     }
     setError("");
     setBusy(true);
-    const result = resetPassword(trimmedEmail, password);
+    const result = resetPassword(trimmedEmail, password, { autoSignIn: true });
     setBusy(false);
     if (!result.ok) {
       setError(result.error);
       notify("Couldn't update password", result.error);
       return;
     }
-    if (user) {
-      navigate("/", { replace: true });
-    } else {
-      navigate(`/auth?email=${encodeURIComponent(trimmedEmail)}`, { replace: true });
-    }
+    navigate("/", { replace: true });
   }
 
   return (
