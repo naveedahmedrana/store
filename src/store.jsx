@@ -14,6 +14,8 @@ function load() {
   }
 }
 
+const SUPERADMIN_EMAIL = "naveedahmed.rana@gmail.com";
+
 const empty = {
   user: null,
   users: [],
@@ -22,10 +24,54 @@ const empty = {
   messages: [],
   rfqs: [],
   applications: [],
+  superadminConfigured: false,
 };
 
+function initState() {
+  const merged = { ...empty, ...(load() || {}) };
+  const users = Array.isArray(merged.users) ? [...merged.users] : [];
+  const idx = users.findIndex((u) => u.email?.trim().toLowerCase() === SUPERADMIN_EMAIL);
+
+  if (!merged.superadminConfigured || idx === -1) {
+    if (idx === -1) {
+      users.unshift({
+        id: "superadmin-naveed",
+        fullName: "Naveed Ahmed",
+        email: SUPERADMIN_EMAIL,
+        password: "12345678",
+        role: "superadmin",
+        phone: "0300 0000000",
+        gender: "male",
+        city: "Lahore",
+        address: "Lahore, Pakistan",
+      });
+    } else {
+      users[idx] = {
+        ...users[idx],
+        email: SUPERADMIN_EMAIL,
+        password: "12345678",
+        role: "superadmin",
+      };
+    }
+
+    const updatedUser =
+      merged.user?.email?.trim().toLowerCase() === SUPERADMIN_EMAIL
+        ? { ...merged.user, email: SUPERADMIN_EMAIL, password: "12345678", role: "superadmin" }
+        : merged.user;
+
+    return {
+      ...merged,
+      users,
+      user: updatedUser,
+      superadminConfigured: true,
+    };
+  }
+
+  return merged;
+}
+
 export function StoreProvider({ children }) {
-  const [state, setState] = useState(() => ({ ...empty, ...(load() || {}) }));
+  const [state, setState] = useState(initState);
   const [toast, setToast] = useState(null);
 
   useEffect(() => {
@@ -44,16 +90,20 @@ export function StoreProvider({ children }) {
     }
 
     function signUp(account) {
-      const exists = state.users.some((user) => user.email.toLowerCase() === account.email.toLowerCase());
+      const normalizedEmail = account.email.trim().toLowerCase();
+      const exists = state.users.some((user) => user.email.trim().toLowerCase() === normalizedEmail);
       if (exists) return { ok: false, error: "An account with this email already exists." };
-      const user = { id: crypto.randomUUID(), ...account };
+      const user = { id: crypto.randomUUID(), role: "buyer", ...account, email: account.email.trim() };
       setState((current) => ({ ...current, users: [...current.users, user], user }));
       notify("Welcome to store.pk", "Your free account is ready.");
       return { ok: true };
     }
 
     function signIn(email, password) {
-      const user = state.users.find((item) => item.email.toLowerCase() === email.toLowerCase() && item.password === password);
+      const normalizedEmail = email.trim().toLowerCase();
+      const user = state.users.find(
+        (item) => item.email.trim().toLowerCase() === normalizedEmail && item.password === password
+      );
       if (!user) return { ok: false, error: "Email or password is incorrect." };
       setState((current) => ({ ...current, user }));
       notify("Signed in", user.email);
@@ -64,15 +114,47 @@ export function StoreProvider({ children }) {
       setState((current) => ({ ...current, user: null }));
     }
 
+    function hasAccount(email) {
+      const normalizedEmail = email.trim().toLowerCase();
+      return state.users.some((user) => user.email.trim().toLowerCase() === normalizedEmail);
+    }
+
     function resetPassword(email, password) {
-      const index = state.users.findIndex((user) => user.email.toLowerCase() === email.toLowerCase());
-      if (index === -1) return { ok: false, error: "We couldn't find an account with that email." };
+      const normalizedEmail = email.trim().toLowerCase();
+      if (!normalizedEmail) return { ok: false, error: "Enter your account email." };
+      if (!password || password.length < 8) return { ok: false, error: "Password must be at least 8 characters." };
+      const exists = state.users.some((user) => user.email.trim().toLowerCase() === normalizedEmail);
+      if (!exists) return { ok: false, error: "We couldn't find an account with that email." };
       setState((current) => {
-        const users = current.users.map((user, i) => (i === index ? { ...user, password } : user));
-        const user = current.user?.email.toLowerCase() === email.toLowerCase() ? { ...current.user, password } : current.user;
+        const users = current.users.map((user) =>
+          user.email.trim().toLowerCase() === normalizedEmail ? { ...user, password } : user
+        );
+        const user =
+          current.user?.email.trim().toLowerCase() === normalizedEmail ? { ...current.user, password } : current.user;
         return { ...current, users, user };
       });
       notify("Password updated", "You can sign in with your new password.");
+      return { ok: true };
+    }
+
+    function updateUserRole(userId, role) {
+      if (state.user?.role !== "superadmin") return { ok: false, error: "Unauthorized" };
+      setState((current) => ({
+        ...current,
+        users: current.users.map((u) => (u.id === userId ? { ...u, role } : u)),
+        user: current.user?.id === userId ? { ...current.user, role } : current.user,
+      }));
+      notify("Role updated", `Account role changed to ${role}.`);
+      return { ok: true };
+    }
+
+    function updateOrderStatus(orderId, status) {
+      if (state.user?.role !== "superadmin") return { ok: false, error: "Unauthorized" };
+      setState((current) => ({
+        ...current,
+        orders: current.orders.map((order) => (order.id === orderId ? { ...order, status } : order)),
+      }));
+      notify("Order updated", `Status set to ${status}.`);
       return { ok: true };
     }
 
@@ -158,7 +240,23 @@ export function StoreProvider({ children }) {
       }));
     }
 
-    return { notify, signUp, signIn, signOut, resetPassword, addToCart, setQty, removeFromCart, placeOrder, sendMessage, postRfq, applySupplier };
+    return {
+      notify,
+      signUp,
+      signIn,
+      signOut,
+      hasAccount,
+      resetPassword,
+      updateUserRole,
+      updateOrderStatus,
+      addToCart,
+      setQty,
+      removeFromCart,
+      placeOrder,
+      sendMessage,
+      postRfq,
+      applySupplier,
+    };
   }, [state]);
 
   const value = { ...state, ...api, toast, dismissToast: () => setToast(null) };

@@ -56,8 +56,20 @@ function AccountMenu({ user, onSignOut }) {
       </button>
       {open && (
         <div className="absolute right-0 top-full z-50 mt-1 w-56 min-w-[8rem] overflow-hidden rounded-md border bg-popover p-1 text-popover-foreground shadow-md">
-          <div className="truncate px-2 py-1.5 text-sm font-normal text-muted-foreground">{user.email}</div>
+          <div className="px-2 py-1.5">
+            <div className="truncate text-sm font-normal text-muted-foreground">{user.email}</div>
+            {user.role === "superadmin" && (
+              <span className="mt-1 inline-block rounded-full bg-cta-soft px-2 py-0.5 text-[10px] font-semibold uppercase text-cta">
+                Superadmin
+              </span>
+            )}
+          </div>
           <div className="-mx-1 my-1 h-px bg-muted" />
+          {user.role === "superadmin" && (
+            <Link to="/admin" className={item}>
+              <ShieldCheck /> Superadmin panel
+            </Link>
+          )}
           <Link to="/orders" className={item}>
             <FileText /> My orders
           </Link>
