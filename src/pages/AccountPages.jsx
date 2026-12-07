@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Link, Navigate, useSearchParams } from "react-router-dom";
 import { BadgeCheck, CircleCheck, MessageSquare, Package, Send } from "lucide-react";
 import { Button, Textarea, useDocumentTitle } from "../components/ui";
-import { formatRs, getSupplier, payments, products } from "../lib";
+import { formatRs, getSupplier, payments } from "../lib";
 import { useStore } from "../store";
 
 const statusClass = {
@@ -14,7 +14,7 @@ const statusClass = {
 };
 
 export function OrdersPage() {
-  const { user, orders } = useStore();
+  const { user, orders, suppliers } = useStore();
   const [params] = useSearchParams();
   const placed = params.get("placed");
   useDocumentTitle("My orders — store.pk");
@@ -67,7 +67,7 @@ export function OrdersPage() {
               </header>
               <ul className="divide-y">
                 {order.items.map((item) => {
-                  const supplier = item.supplierId ? getSupplier(item.supplierId) : null;
+                  const supplier = item.supplierId ? getSupplier(item.supplierId, suppliers) : null;
                   return (
                     <li key={item.productId} className="flex flex-wrap items-center justify-between gap-4 px-5 py-3 text-sm">
                       <div className="min-w-0">
@@ -103,7 +103,7 @@ export function OrdersPage() {
 }
 
 export function MessagesPage() {
-  const { user, messages, sendMessage, notify } = useStore();
+  const { user, messages, products, suppliers, sendMessage, notify } = useStore();
   const [params] = useSearchParams();
   const supplierParam = params.get("supplier") || undefined;
   const [draft, setDraft] = useState("");
@@ -118,7 +118,7 @@ export function MessagesPage() {
   const newestFirst = [...mine].reverse();
   const supplierIds = Array.from(new Set(newestFirst.map((message) => message.supplierId)));
   const activeId = supplierParam ?? supplierIds[0];
-  const active = activeId ? getSupplier(activeId) : undefined;
+  const active = activeId ? getSupplier(activeId, suppliers) : undefined;
   const thread = mine.filter((message) => message.supplierId === activeId);
 
   function send(event) {
@@ -155,7 +155,7 @@ export function MessagesPage() {
       <div className="grid min-h-[520px] overflow-hidden rounded-2xl border bg-card shadow-card md:grid-cols-[280px_1fr]">
         <aside className="border-b md:border-b-0 md:border-r">
           {listIds.map((id) => {
-            const supplier = getSupplier(id);
+            const supplier = getSupplier(id, suppliers);
             const last = newestFirst.find((message) => message.supplierId === id);
             return (
               <Link

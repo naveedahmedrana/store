@@ -12,6 +12,7 @@ import RfqPage from "./pages/RfqPage";
 import SellPage from "./pages/SellPage";
 import { HelpPage, LogisticsPage, NotFound, TradePage, VerifyPage } from "./pages/StaticPages";
 import { MessagesPage, OrdersPage } from "./pages/AccountPages";
+import AdminPage from "./pages/AdminPage";
 
 export default function App() {
   const { pathname } = useLocation();
@@ -44,6 +45,7 @@ export default function App() {
         <Route path="/help" element={<HelpPage />} />
         <Route path="/orders" element={<OrdersPage />} />
         <Route path="/messages" element={<MessagesPage />} />
+        <Route path="/admin" element={<AdminPage />} />
         <Route path="/home" element={<Navigate to="/" replace />} />
         <Route path="*" element={<NotFound />} />
       </Route>

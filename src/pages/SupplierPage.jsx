@@ -3,11 +3,13 @@ import { BadgeCheck, Clock, MapPin, MessageSquare, Star } from "lucide-react";
 import ProductCard from "../components/ProductCard";
 import { Button, useDocumentTitle } from "../components/ui";
 import { getSupplier, productsForSupplier } from "../lib";
+import { useStore } from "../store";
 
 export default function SupplierPage() {
   const { id } = useParams();
-  const supplier = getSupplier(id);
-  const list = supplier ? productsForSupplier(supplier.id) : [];
+  const { products, suppliers } = useStore();
+  const supplier = getSupplier(id, suppliers);
+  const list = supplier ? productsForSupplier(supplier.id, products) : [];
   useDocumentTitle(supplier ? `${supplier.name} — Supplier on store.pk` : "Supplier not found — store.pk");
 
   if (!supplier) {

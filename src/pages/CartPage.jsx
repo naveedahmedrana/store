@@ -2,11 +2,11 @@ import { useState } from "react";
 import { Link, Navigate, useNavigate } from "react-router-dom";
 import { Minus, Plus, ShoppingCart, Trash2 } from "lucide-react";
 import { Button, Field, Input, Label, RadioGroup, RadioItem, Select, useDocumentTitle } from "../components/ui";
-import { PHONE, cityOptions, formatRs, getSupplier, normalizeCity, payments, priceForQty, products, quoteCart } from "../lib";
+import { PHONE, cityOptions, formatRs, getSupplier, normalizeCity, payments, priceForQty, quoteCart } from "../lib";
 import { useStore } from "../store";
 
 export default function CartPage() {
-  const { cart, user, setQty, removeFromCart, placeOrder, notify } = useStore();
+  const { cart, user, products, suppliers, setQty, removeFromCart, placeOrder, notify } = useStore();
   const quote = quoteCart(cart, products);
   const [errors, setErrors] = useState({});
   const [city, setCity] = useState(() => normalizeCity(user?.city));
@@ -68,7 +68,7 @@ export default function CartPage() {
         {cart.map((line) => {
           const product = products.find((item) => item.id === line.productId);
           if (!product) return null;
-          const supplier = getSupplier(product.supplierId);
+          const supplier = getSupplier(product.supplierId, suppliers);
           const unit = priceForQty(product, line.quantity);
           const low = line.quantity < product.moq;
           return (

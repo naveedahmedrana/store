@@ -2,10 +2,12 @@ import { useState } from "react";
 import { Link } from "react-router-dom";
 import { ArrowRight, BadgeCheck, MapPin, Package } from "lucide-react";
 import { Button, useDocumentTitle } from "../components/ui";
-import { productsForSupplier, suppliers } from "../lib";
+import { productsForSupplier } from "../lib";
+import { useStore } from "../store";
 
 export default function SuppliersPage() {
   const [verifiedOnly, setVerifiedOnly] = useState(false);
+  const { products, suppliers } = useStore();
   useDocumentTitle("Suppliers in Pakistan — store.pk");
 
   const list = verifiedOnly ? suppliers.filter((supplier) => supplier.verified) : suppliers;
@@ -41,7 +43,7 @@ export default function SuppliersPage() {
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         {list.map((supplier) => {
-          const count = productsForSupplier(supplier.id).length;
+          const count = productsForSupplier(supplier.id, products).length;
           return (
             <Link
               key={supplier.id}

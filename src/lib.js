@@ -61,8 +61,8 @@ export function categoryBySlug(slug) {
   return categories.find((category) => category.slug === slug);
 }
 
-export function getSupplier(id) {
-  return suppliers.find((supplier) => supplier.id === id);
+export function getSupplier(id, supplierList = suppliers) {
+  return supplierList.find((supplier) => supplier.id === id);
 }
 
 export function filterProducts(list, supplierList, { category, q }) {
@@ -115,6 +115,6 @@ export function quoteCart(lines, catalogProducts) {
   return { ok: true, lines: priced, total: priced.reduce((sum, line) => sum + line.lineTotal, 0) };
 }
 
-export function productsForSupplier(supplierId) {
-  return products.filter((product) => product.supplierId === supplierId);
+export function productsForSupplier(supplierId, productList = products) {
+  return productList.filter((product) => product.supplierId === supplierId);
 }

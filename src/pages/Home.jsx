@@ -2,11 +2,12 @@ import { Link } from "react-router-dom";
 import { ArrowRight, BadgeCheck, ChevronRight, FileText, Headphones, ShieldCheck, Truck } from "lucide-react";
 import ProductCard from "../components/ProductCard";
 import { Button, CategoryIcon, useDocumentTitle } from "../components/ui";
-import { categories, hubs, products, suppliers } from "../lib";
+import { categories, hubs } from "../lib";
 import { useStore } from "../store";
 
 export default function Home() {
   useDocumentTitle("store.pk — Wholesale from Pakistan's Manufacturers");
+  const { products, suppliers } = useStore();
   const verified = suppliers.filter((supplier) => supplier.verified).slice(0, 4);
 
   return (

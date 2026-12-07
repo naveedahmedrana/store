@@ -67,6 +67,9 @@ function AccountMenu({ user, onSignOut }) {
           <Link to="/cart" className={item}>
             <ShoppingCart /> Cart
           </Link>
+          <Link to="/admin" className={item}>
+            <ShieldCheck /> Admin panel
+          </Link>
           <div className="-mx-1 my-1 h-px bg-muted" />
           <button type="button" onClick={onSignOut} className={`${item} w-full`}>
             <LogOut /> Sign out
@@ -188,6 +191,9 @@ export default function Layout({ children }) {
             <Link to="/help" className="hidden text-muted-foreground hover:text-primary lg:block">
               Help
             </Link>
+            <Link to="/admin" className="hidden text-muted-foreground hover:text-primary lg:block">
+              Admin
+            </Link>
             <Link to="/rfq" className="text-cta hover:underline">
               Request for Quotation
             </Link>
@@ -228,6 +234,7 @@ export default function Layout({ children }) {
             <Link to="/seller-verification" className={footerLink}>Seller verification</Link>
             <Link to="/help" className={footerLink}>Help centre</Link>
             <Link to="/auth" className={footerLink}>Sign in / Join</Link>
+            <Link to="/admin" className={footerLink}>Admin panel</Link>
           </FooterColumn>
         </div>
         <div className="border-t border-primary-foreground/10">
