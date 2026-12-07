@@ -72,9 +72,15 @@ export default function SellPage() {
               <Field label="Your name" error={errors.contact_name}><Input name="contact_name" placeholder="Full name" /></Field>
               <Field label="Mobile number" error={errors.phone}><Input name="phone" placeholder="0300 1234567" /></Field>
               <Field label="Email" error={errors.email}><Input name="email" type="email" placeholder="you@company.pk" /></Field>
-              <Field label="City" error={errors.city}>
+              <Field label="City / Tehsil / District" error={errors.city}>
                 <input type="hidden" name="city" value={city} />
-                <Select value={city} onValueChange={setCity} placeholder="Select city" options={cityOptions} />
+                <Select
+                  searchable
+                  value={city}
+                  onValueChange={setCity}
+                  placeholder="Select city, tehsil or district"
+                  options={cityOptions}
+                />
               </Field>
               <Field label="What do you sell?" error={errors.category}>
                 <select

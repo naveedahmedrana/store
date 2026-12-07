@@ -93,9 +93,15 @@ export default function RfqPage() {
               <Field label="Quantity" error={errors.quantity}>
                 <Input name="quantity" type="number" min={1} placeholder="500" />
               </Field>
-              <Field label="Delivery city" error={errors.city}>
+              <Field label="Delivery city / tehsil" error={errors.city}>
                 <input type="hidden" name="city" value={city} />
-                <Select value={city} onValueChange={setCity} placeholder="Select city" options={cityOptions} />
+                <Select
+                  searchable
+                  value={city}
+                  onValueChange={setCity}
+                  placeholder="Select city, tehsil or district"
+                  options={cityOptions}
+                />
               </Field>
               <Field label="Mobile number" error={errors.phone}>
                 <Input name="phone" placeholder="0300 1234567" />

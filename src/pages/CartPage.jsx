@@ -162,9 +162,15 @@ export default function CartPage() {
           <Field label="Mobile number" error={errors.phone}>
             <Input name="phone" placeholder="0300 1234567" autoComplete="tel" defaultValue={user?.phone ?? ""} />
           </Field>
-          <Field label="City" error={errors.city}>
+          <Field label="City / Tehsil / District" error={errors.city}>
             <input type="hidden" name="city" value={city} />
-            <Select value={city} onValueChange={setCity} placeholder="Select city" options={cityOptions} />
+            <Select
+              searchable
+              value={city}
+              onValueChange={setCity}
+              placeholder="Select city, tehsil or district"
+              options={cityOptions}
+            />
           </Field>
           <Field label="Delivery address" error={errors.address}>
             <Input name="address" placeholder="Shop / street / area" defaultValue={user?.address ?? ""} />

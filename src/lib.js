@@ -1,4 +1,5 @@
 import catalog from "./data/catalog.json";
+import pakistanLocations from "./data/pakistanLocations.json";
 
 export const products = catalog.products;
 export const suppliers = catalog.suppliers;
@@ -28,45 +29,30 @@ export const payments = [
   { id: "easypaisa", label: "Easypaisa" },
 ];
 
-export const cities = [
-  "Abbottabad",
-  "Bahawalpur",
-  "Dera Ghazi Khan",
-  "Faisalabad",
-  "Gilgit",
-  "Gujranwala",
-  "Gujrat",
-  "Hyderabad",
-  "Islamabad",
-  "Jhelum",
-  "Karachi",
-  "Kasur",
-  "Khairpur",
-  "Lahore",
-  "Larkana",
-  "Mardan",
-  "Mirpur",
-  "Multan",
-  "Muzaffarabad",
-  "Okara",
-  "Peshawar",
-  "Quetta",
-  "Rahim Yar Khan",
-  "Rawalpindi",
-  "Sahiwal",
-  "Sargodha",
-  "Sheikhupura",
-  "Sialkot",
-  "Sukkur",
-  "Swat",
-  "Wah Cantt",
-];
-
-export const cityOptions = cities.map((city) => ({ value: city, label: city }));
+export const cityOptions = pakistanLocations.map(([tehsil, district, province]) => {
+  const value = tehsil === district ? tehsil : `${tehsil}, ${district}`;
+  return {
+    value,
+    label: tehsil === district ? `${tehsil} (${province})` : `${tehsil} — Dist. ${district}`,
+    tehsil,
+    district,
+    province,
+    hint: `Dist. ${district} · ${province}`,
+    searchText: `${tehsil} ${district} ${province}`.toLowerCase(),
+  };
+});
 
 export function normalizeCity(value) {
   const clean = (value || "").trim().toLowerCase();
-  return cities.find((city) => city.toLowerCase() === clean) ?? "";
+  if (!clean) return "";
+  const exact = cityOptions.find(
+    (opt) => opt.value.toLowerCase() === clean || opt.tehsil.toLowerCase() === clean
+  );
+  if (exact) return exact.value;
+  const cityMatch = cityOptions.find((opt) => opt.tehsil.toLowerCase() === `${clean} city`);
+  if (cityMatch) return cityMatch.value;
+  const byDistrict = cityOptions.find((opt) => opt.district.toLowerCase() === clean);
+  return byDistrict?.value ?? "";
 }
 
 export const PHONE = /^(\+92|0)3\d{2}[- ]?\d{7}$/;

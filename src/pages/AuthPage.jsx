@@ -198,11 +198,12 @@ export default function AuthPage() {
                     </div>
                   </div>
                   <div className="space-y-1.5">
-                    <Label>City</Label>
+                    <Label>City / Tehsil / District</Label>
                     <Select
+                      searchable
                       value={city}
                       onValueChange={setCity}
-                      placeholder="Select city"
+                      placeholder="Select city, tehsil or district"
                       options={cityOptions}
                     />
                   </div>
