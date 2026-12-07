@@ -28,6 +28,47 @@ export const payments = [
   { id: "easypaisa", label: "Easypaisa" },
 ];
 
+export const cities = [
+  "Abbottabad",
+  "Bahawalpur",
+  "Dera Ghazi Khan",
+  "Faisalabad",
+  "Gilgit",
+  "Gujranwala",
+  "Gujrat",
+  "Hyderabad",
+  "Islamabad",
+  "Jhelum",
+  "Karachi",
+  "Kasur",
+  "Khairpur",
+  "Lahore",
+  "Larkana",
+  "Mardan",
+  "Mirpur",
+  "Multan",
+  "Muzaffarabad",
+  "Okara",
+  "Peshawar",
+  "Quetta",
+  "Rahim Yar Khan",
+  "Rawalpindi",
+  "Sahiwal",
+  "Sargodha",
+  "Sheikhupura",
+  "Sialkot",
+  "Sukkur",
+  "Swat",
+  "Wah Cantt",
+];
+
+export const cityOptions = cities.map((city) => ({ value: city, label: city }));
+
+export function normalizeCity(value) {
+  const clean = (value || "").trim().toLowerCase();
+  return cities.find((city) => city.toLowerCase() === clean) ?? "";
+}
+
 export const PHONE = /^(\+92|0)3\d{2}[- ]?\d{7}$/;
 
 export function categoryBySlug(slug) {

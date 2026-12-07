@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Link, Navigate, useNavigate, useSearchParams } from "react-router-dom";
 import { Button, Input, Label, Select, useDocumentTitle } from "../components/ui";
-import { PHONE } from "../lib";
+import { PHONE, cityOptions } from "../lib";
 import { useStore } from "../store";
 
 function GoogleIcon() {
@@ -38,6 +38,7 @@ export default function AuthPage() {
   const [busy, setBusy] = useState(false);
   const [forgot, setForgot] = useState(false);
   const [gender, setGender] = useState("");
+  const [city, setCity] = useState("");
   const { user, signIn, signUp, notify } = useStore();
   const navigate = useNavigate();
   useDocumentTitle("Sign in or join — store.pk");
@@ -72,13 +73,12 @@ export default function AuthPage() {
     }
     const fullName = String(form.get("fullName") ?? "").trim();
     const phone = String(form.get("phone") ?? "").trim();
-    const city = String(form.get("city") ?? "").trim();
     const address = String(form.get("address") ?? "").trim();
     const problem =
       (fullName.length < 2 && "Enter your full name") ||
       (!PHONE.test(phone) && "Enter a Pakistani mobile number, e.g. 0300 1234567") ||
       (!gender && "Invalid input") ||
-      (city.length < 2 && "Enter your city") ||
+      (!city && "Select your city") ||
       (address.length < 5 && "Enter your address");
     if (problem) {
       notify(problem);
@@ -197,9 +197,15 @@ export default function AuthPage() {
                       />
                     </div>
                   </div>
-                  <Row htmlFor="up-city" label="City">
-                    <Input id="up-city" name="city" autoComplete="address-level2" placeholder="e.g. Lahore" required />
-                  </Row>
+                  <div className="space-y-1.5">
+                    <Label>City</Label>
+                    <Select
+                      value={city}
+                      onValueChange={setCity}
+                      placeholder="Select city"
+                      options={cityOptions}
+                    />
+                  </div>
                   <Row htmlFor="up-address" label="Address">
                     <Input id="up-address" name="address" autoComplete="street-address" placeholder="Street, area" required />
                   </Row>

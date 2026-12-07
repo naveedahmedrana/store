@@ -151,7 +151,7 @@ export function Select({ value, onValueChange, placeholder, options, className }
         <ChevronDown className="h-4 w-4 opacity-50" />
       </button>
       {open && (
-        <div className="absolute left-0 top-full z-50 mt-1 min-w-[8rem] w-full overflow-hidden rounded-md border bg-popover p-1 text-popover-foreground shadow-md">
+        <div className="absolute left-0 top-full z-50 mt-1 max-h-[300px] min-w-[8rem] w-full overflow-y-auto rounded-md border bg-popover p-1 text-popover-foreground shadow-md">
           {options.map((option) => (
             <button
               key={option.value}

@@ -1,12 +1,13 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { BadgeCheck, CircleCheck, MessageSquare, Store, Users } from "lucide-react";
-import { Button, FeatureGrid, Field, Input, PageHero, Textarea, useDocumentTitle } from "../components/ui";
-import { PHONE, categories } from "../lib";
+import { Button, FeatureGrid, Field, Input, PageHero, Select, Textarea, useDocumentTitle } from "../components/ui";
+import { PHONE, categories, cityOptions } from "../lib";
 import { useStore } from "../store";
 
 export default function SellPage() {
   const [errors, setErrors] = useState({});
+  const [city, setCity] = useState("");
   const [done, setDone] = useState(false);
   const [sending, setSending] = useState(false);
   const { applySupplier, notify } = useStore();
@@ -20,7 +21,7 @@ export default function SellPage() {
     if (!data.contact_name || data.contact_name.trim().length < 2) next.contact_name = "Enter your name";
     if (!PHONE.test(String(data.phone).trim())) next.phone = "Enter a Pakistani mobile number, e.g. 0300 1234567";
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(data.email || "")) next.email = "Enter a valid email";
-    if (!data.city || data.city.trim().length < 2) next.city = "Enter your city";
+    if (!data.city || data.city.trim().length < 2) next.city = "Select your city";
     if (!data.category) next.category = "Choose what you sell";
     setErrors(next);
     if (Object.keys(next).length) return;
@@ -71,7 +72,10 @@ export default function SellPage() {
               <Field label="Your name" error={errors.contact_name}><Input name="contact_name" placeholder="Full name" /></Field>
               <Field label="Mobile number" error={errors.phone}><Input name="phone" placeholder="0300 1234567" /></Field>
               <Field label="Email" error={errors.email}><Input name="email" type="email" placeholder="you@company.pk" /></Field>
-              <Field label="City" error={errors.city}><Input name="city" placeholder="Sialkot" /></Field>
+              <Field label="City" error={errors.city}>
+                <input type="hidden" name="city" value={city} />
+                <Select value={city} onValueChange={setCity} placeholder="Select city" options={cityOptions} />
+              </Field>
               <Field label="What do you sell?" error={errors.category}>
                 <select
                   name="category"

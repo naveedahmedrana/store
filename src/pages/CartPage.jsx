@@ -1,14 +1,15 @@
 import { useState } from "react";
 import { Link, Navigate, useNavigate } from "react-router-dom";
 import { Minus, Plus, ShoppingCart, Trash2 } from "lucide-react";
-import { Button, Field, Input, Label, RadioGroup, RadioItem, useDocumentTitle } from "../components/ui";
-import { PHONE, formatRs, getSupplier, payments, priceForQty, products, quoteCart } from "../lib";
+import { Button, Field, Input, Label, RadioGroup, RadioItem, Select, useDocumentTitle } from "../components/ui";
+import { PHONE, cityOptions, formatRs, getSupplier, normalizeCity, payments, priceForQty, products, quoteCart } from "../lib";
 import { useStore } from "../store";
 
 export default function CartPage() {
   const { cart, user, setQty, removeFromCart, placeOrder, notify } = useStore();
   const quote = quoteCart(cart, products);
   const [errors, setErrors] = useState({});
+  const [city, setCity] = useState(() => normalizeCity(user?.city));
   const [payment, setPayment] = useState("cod");
   const [placing, setPlacing] = useState(false);
   const navigate = useNavigate();
@@ -27,7 +28,7 @@ export default function CartPage() {
     const next = {};
     if (!data.name || data.name.trim().length < 2) next.name = "Enter your name";
     if (!PHONE.test((data.phone || "").trim())) next.phone = "Enter a Pakistani mobile number, e.g. 0300 1234567";
-    if (!data.city || data.city.trim().length < 2) next.city = "Enter your city";
+    if (!data.city || data.city.trim().length < 2) next.city = "Select your city";
     if (!data.address || data.address.trim().length < 5) next.address = "Enter a delivery address";
     setErrors(next);
     if (Object.keys(next).length || !quote.ok) return;
@@ -162,7 +163,8 @@ export default function CartPage() {
             <Input name="phone" placeholder="0300 1234567" autoComplete="tel" defaultValue={user?.phone ?? ""} />
           </Field>
           <Field label="City" error={errors.city}>
-            <Input name="city" placeholder="Lahore" defaultValue={user?.city ?? ""} />
+            <input type="hidden" name="city" value={city} />
+            <Select value={city} onValueChange={setCity} placeholder="Select city" options={cityOptions} />
           </Field>
           <Field label="Delivery address" error={errors.address}>
             <Input name="address" placeholder="Shop / street / area" defaultValue={user?.address ?? ""} />
