@@ -48,6 +48,9 @@ export default function Home() {
                   Start sourcing <ArrowRight />
                 </Link>
               </Button>
+              <Button asChild variant="on-dark" size="xl">
+                <Link to="/sell">Become a supplier</Link>
+              </Button>
             </div>
           </div>
         </div>
@@ -105,7 +108,7 @@ export default function Home() {
       </section>
 
       <section className="space-y-5">
-        <SectionTitle title="Source from industrial hubs" />
+        <SectionTitle title="Source from industrial hubs" link="/products" />
         <div className="grid gap-4 md:grid-cols-4">
           {hubs.map((hub) => (
             <Link
@@ -124,7 +127,7 @@ export default function Home() {
       </section>
 
       <section className="space-y-5">
-        <SectionTitle title="Top-ranked verified suppliers" />
+        <SectionTitle title="Top-ranked verified suppliers" link="/suppliers" />
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           {verified.map((supplier) => (
             <Link

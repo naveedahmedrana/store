@@ -5,6 +5,7 @@ import Home from "./pages/Home";
 import Products from "./pages/Products";
 import ProductPage from "./pages/ProductPage";
 import SupplierPage from "./pages/SupplierPage";
+import SuppliersPage from "./pages/SuppliersPage";
 import CartPage from "./pages/CartPage";
 import AuthPage, { ResetPage } from "./pages/AuthPage";
 import RfqPage from "./pages/RfqPage";
@@ -30,6 +31,7 @@ export default function App() {
         <Route path="/" element={<Home />} />
         <Route path="/products" element={<Products />} />
         <Route path="/product/:id" element={<ProductPage />} />
+        <Route path="/suppliers" element={<SuppliersPage />} />
         <Route path="/supplier/:id" element={<SupplierPage />} />
         <Route path="/cart" element={<CartPage />} />
         <Route path="/auth" element={<AuthPage />} />

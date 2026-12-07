@@ -170,9 +170,12 @@ export default function ProductPage() {
               <div>
                 <Link to={`/supplier/${supplier.id}`} className="font-semibold leading-tight hover:text-primary">{supplier.name}</Link>
                 {supplier.verified && (
-                  <p className="mt-0.5 flex items-center gap-1 text-xs font-medium text-verified">
+                  <Link
+                    to="/seller-verification"
+                    className="mt-0.5 flex items-center gap-1 text-xs font-medium text-verified hover:underline"
+                  >
                     <BadgeCheck className="size-3.5" /> Verified supplier
-                  </p>
+                  </Link>
                 )}
               </div>
             </div>

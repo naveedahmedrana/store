@@ -266,6 +266,14 @@ export function ResetPage() {
         <Button type="submit" className="h-11 w-full" disabled={busy}>
           Save password
         </Button>
+        <div className="flex items-center justify-between text-xs text-muted-foreground">
+          <Link to="/auth" className="text-primary hover:underline">
+            Back to sign in
+          </Link>
+          <Link to="/" className="hover:text-primary hover:underline">
+            Back to home
+          </Link>
+        </div>
       </form>
     </div>
   );

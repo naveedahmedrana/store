@@ -72,21 +72,28 @@ export default function CartPage() {
           const low = line.quantity < product.moq;
           return (
             <div key={line.productId} className="flex gap-4 rounded-xl border bg-card p-4 shadow-card">
-              <img
-                src={product.image}
-                alt={product.title}
-                width={96}
-                height={96}
-                loading="lazy"
-                className="size-24 shrink-0 rounded-lg object-cover"
-              />
+              <Link to={`/product/${product.id}`} className="shrink-0">
+                <img
+                  src={product.image}
+                  alt={product.title}
+                  width={96}
+                  height={96}
+                  loading="lazy"
+                  className="size-24 rounded-lg object-cover"
+                />
+              </Link>
               <div className="flex min-w-0 flex-1 flex-col gap-1">
                 <Link to={`/product/${product.id}`} className="line-clamp-2 text-sm font-semibold hover:text-primary">
                   {product.title}
                 </Link>
-                <p className="text-xs text-muted-foreground">
-                  {supplier?.name} · {supplier?.city}
-                </p>
+                {supplier && (
+                  <p className="text-xs text-muted-foreground">
+                    <Link to={`/supplier/${supplier.id}`} className="hover:text-primary hover:underline">
+                      {supplier.name}
+                    </Link>{" "}
+                    · {supplier.city}
+                  </p>
+                )}
                 <div className="mt-auto flex flex-wrap items-center gap-3 pt-2">
                   <div className="flex items-center rounded-full border">
                     <button
@@ -175,7 +182,11 @@ export default function CartPage() {
             {placing ? "Placing order…" : "Place order"}
           </Button>
           <p className="text-center text-xs text-muted-foreground">
-            The supplier will confirm your order and payment details by phone.
+            Protected by{" "}
+            <Link to="/trade-assurance" className="font-semibold text-primary hover:underline">
+              Trade Assurance
+            </Link>
+            . The supplier will confirm your order and payment details by phone.
           </p>
         </form>
       </aside>

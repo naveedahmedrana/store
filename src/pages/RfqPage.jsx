@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Link } from "react-router-dom";
 import { CircleCheck, Users, Zap, FileText } from "lucide-react";
 import { Button, Field, Input, Textarea, useDocumentTitle } from "../components/ui";
 import { PHONE, categories } from "../lib";
@@ -37,6 +38,17 @@ export default function RfqPage() {
           <Step icon={Users} title="Suppliers respond" text="Matched suppliers send their best price." />
           <Step icon={Zap} title="Compare & order" text="Pick the best quote and start your order." />
         </ul>
+        <div className="flex flex-wrap gap-3 pt-2">
+          <Button asChild variant="outline-primary" size="sm">
+            <Link to="/products">Browse products</Link>
+          </Button>
+          <Button asChild variant="outline-primary" size="sm">
+            <Link to="/suppliers">View suppliers</Link>
+          </Button>
+          <Button asChild variant="outline-primary" size="sm">
+            <Link to="/trade-assurance">Trade Assurance</Link>
+          </Button>
+        </div>
       </section>
       <section className="rounded-2xl border bg-card p-6 shadow-card md:p-8">
         {done ? (
@@ -44,9 +56,14 @@ export default function RfqPage() {
             <CircleCheck className="size-12 text-primary" />
             <h2 className="text-2xl font-bold">Your request is live</h2>
             <p className="max-w-sm text-sm text-muted-foreground">We've shared it with matching suppliers. Expect quotes on your phone within 24 hours.</p>
-            <Button variant="outline-primary" className="mt-2" onClick={() => setDone(false)}>
-              Post another request
-            </Button>
+            <div className="mt-2 flex flex-wrap justify-center gap-3">
+              <Button variant="outline-primary" onClick={() => setDone(false)}>
+                Post another request
+              </Button>
+              <Button asChild variant="cta">
+                <Link to="/products">Browse products</Link>
+              </Button>
+            </div>
           </div>
         ) : (
           <form onSubmit={submit} className="space-y-5" noValidate>

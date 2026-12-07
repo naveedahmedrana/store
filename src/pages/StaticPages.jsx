@@ -73,6 +73,9 @@ export function VerifyPage() {
         <Button asChild variant="cta" size="xl">
           <Link to="/sell">Become a supplier</Link>
         </Button>
+        <Button asChild variant="on-dark" size="xl">
+          <Link to="/suppliers">View verified suppliers</Link>
+        </Button>
       </PageHero>
       <FeatureGrid
         items={[
@@ -106,6 +109,9 @@ export function LogisticsPage() {
       >
         <Button asChild variant="cta" size="xl">
           <Link to="/products">Browse products</Link>
+        </Button>
+        <Button asChild variant="on-dark" size="xl">
+          <Link to="/rfq">Post a request</Link>
         </Button>
       </PageHero>
       <FeatureGrid
@@ -146,30 +152,87 @@ const faqs = [
     faqs: [
       { q: "What is MOQ?", a: "MOQ is the minimum order quantity — the smallest amount a supplier will sell in one order. It's shown on every product page, and the cart won't let you order less." },
       { q: "Why does the price change with quantity?", a: "Wholesale prices are tiered: the more you order, the lower the price per piece. The product page shows each price level and your total." },
-      { q: "Can I ask a supplier a question before ordering?", a: "Yes. Use Contact supplier on any product page. Your conversations appear on the Messages page." },
-      { q: "I can't find what I need.", a: "Post a Request for Quotation and matching suppliers will send you their prices." },
+      {
+        q: "Can I ask a supplier a question before ordering?",
+        a: (
+          <>
+            Yes. Use Contact supplier on any{" "}
+            <Link to="/products" className="font-semibold text-primary hover:underline">product page</Link>. Your conversations appear on the{" "}
+            <Link to="/messages" className="font-semibold text-primary hover:underline">Messages page</Link>.
+          </>
+        ),
+      },
+      {
+        q: "I can't find what I need.",
+        a: (
+          <>
+            Post a{" "}
+            <Link to="/rfq" className="font-semibold text-primary hover:underline">Request for Quotation</Link> and matching suppliers will send you their prices.
+          </>
+        ),
+      },
     ],
   },
   {
     title: "Payment & orders",
     faqs: [
       { q: "Which payment methods are available?", a: "You can choose Cash on delivery, Bank transfer, JazzCash or Easypaisa when placing an order." },
-      { q: "Where can I see my orders?", a: "Open Orders in the top menu after signing in. Each order shows its number, status, items and total." },
-      { q: "What if my order arrives damaged or late?", a: "Orders are covered by Trade Assurance. Raise a claim within 7 days of delivery." },
+      {
+        q: "Where can I see my orders?",
+        a: (
+          <>
+            Open{" "}
+            <Link to="/orders" className="font-semibold text-primary hover:underline">Orders</Link> in the top menu after signing in. Each order shows its number, status, items and total.
+          </>
+        ),
+      },
+      {
+        q: "What if my order arrives damaged or late?",
+        a: (
+          <>
+            Orders are covered by{" "}
+            <Link to="/trade-assurance" className="font-semibold text-primary hover:underline">Trade Assurance</Link>. Raise a claim within 7 days of delivery.
+          </>
+        ),
+      },
     ],
   },
   {
     title: "Delivery",
     faqs: [
-      { q: "Do you deliver to my city?", a: "Suppliers ship to every city in Pakistan by road freight or courier." },
+      {
+        q: "Do you deliver to my city?",
+        a: (
+          <>
+            Suppliers ship to every city in Pakistan by road freight or courier. See{" "}
+            <Link to="/logistics" className="font-semibold text-primary hover:underline">Logistics across Pakistan</Link> for routes.
+          </>
+        ),
+      },
       { q: "How long does delivery take?", a: "Each product shows the supplier's dispatch time. Transit usually takes 1–7 days depending on the route." },
     ],
   },
   {
     title: "Selling",
     faqs: [
-      { q: "How do I sell on store.pk?", a: "Apply on the Become a supplier page. Our team will contact you on your mobile number." },
-      { q: "How do I get the Verified badge?", a: "Share your business documents and pass a short factory or warehouse visit. See Seller verification for details." },
+      {
+        q: "How do I sell on store.pk?",
+        a: (
+          <>
+            Apply on the{" "}
+            <Link to="/sell" className="font-semibold text-primary hover:underline">Become a supplier page</Link>. Our team will contact you on your mobile number.
+          </>
+        ),
+      },
+      {
+        q: "How do I get the Verified badge?",
+        a: (
+          <>
+            Share your business documents and pass a short factory or warehouse visit. See{" "}
+            <Link to="/seller-verification" className="font-semibold text-primary hover:underline">Seller verification</Link> for details.
+          </>
+        ),
+      },
     ],
   },
 ];
@@ -255,12 +318,24 @@ export function NotFound() {
         <p className="mt-2 text-sm text-muted-foreground">
           The page you're looking for doesn't exist or has been moved.
         </p>
-        <div className="mt-6">
+        <div className="mt-6 flex flex-wrap justify-center gap-3">
           <Link
             to="/"
             className="inline-flex items-center justify-center rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90"
           >
             Go home
+          </Link>
+          <Link
+            to="/products"
+            className="inline-flex items-center justify-center rounded-md border border-input bg-background px-4 py-2 text-sm font-medium transition-colors hover:bg-accent hover:text-accent-foreground"
+          >
+            Browse products
+          </Link>
+          <Link
+            to="/help"
+            className="inline-flex items-center justify-center rounded-md border border-input bg-background px-4 py-2 text-sm font-medium transition-colors hover:bg-accent hover:text-accent-foreground"
+          >
+            Help centre
           </Link>
         </div>
       </div>
