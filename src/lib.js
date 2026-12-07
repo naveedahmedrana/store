@@ -1,5 +1,4 @@
 import catalog from "./data/catalog.json";
-import pakistanLocations from "./data/pakistanLocations.json";
 
 export const products = catalog.products;
 export const suppliers = catalog.suppliers;
@@ -29,40 +28,14 @@ export const payments = [
   { id: "easypaisa", label: "Easypaisa" },
 ];
 
-export const cityOptions = pakistanLocations.map(([tehsil, district, province]) => {
-  const value = tehsil === district ? tehsil : `${tehsil}, ${district}`;
-  return {
-    value,
-    label: tehsil === district ? `${tehsil} (${province})` : `${tehsil} — Dist. ${district}`,
-    tehsil,
-    district,
-    province,
-    hint: `Dist. ${district} · ${province}`,
-    searchText: `${tehsil} ${district} ${province}`.toLowerCase(),
-  };
-});
-
-export function normalizeCity(value) {
-  const clean = (value || "").trim().toLowerCase();
-  if (!clean) return "";
-  const exact = cityOptions.find(
-    (opt) => opt.value.toLowerCase() === clean || opt.tehsil.toLowerCase() === clean
-  );
-  if (exact) return exact.value;
-  const cityMatch = cityOptions.find((opt) => opt.tehsil.toLowerCase() === `${clean} city`);
-  if (cityMatch) return cityMatch.value;
-  const byDistrict = cityOptions.find((opt) => opt.district.toLowerCase() === clean);
-  return byDistrict?.value ?? "";
-}
-
 export const PHONE = /^(\+92|0)3\d{2}[- ]?\d{7}$/;
 
 export function categoryBySlug(slug) {
   return categories.find((category) => category.slug === slug);
 }
 
-export function getSupplier(id, supplierList = suppliers) {
-  return supplierList.find((supplier) => supplier.id === id);
+export function getSupplier(id) {
+  return suppliers.find((supplier) => supplier.id === id);
 }
 
 export function filterProducts(list, supplierList, { category, q }) {
@@ -115,6 +88,6 @@ export function quoteCart(lines, catalogProducts) {
   return { ok: true, lines: priced, total: priced.reduce((sum, line) => sum + line.lineTotal, 0) };
 }
 
-export function productsForSupplier(supplierId, productList = products) {
-  return productList.filter((product) => product.supplierId === supplierId);
+export function productsForSupplier(supplierId) {
+  return products.filter((product) => product.supplierId === supplierId);
 }

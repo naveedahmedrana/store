@@ -2,12 +2,11 @@ import { Link } from "react-router-dom";
 import { ArrowRight, BadgeCheck, ChevronRight, FileText, Headphones, ShieldCheck, Truck } from "lucide-react";
 import ProductCard from "../components/ProductCard";
 import { Button, CategoryIcon, useDocumentTitle } from "../components/ui";
-import { categories, hubs } from "../lib";
+import { categories, hubs, products, suppliers } from "../lib";
 import { useStore } from "../store";
 
 export default function Home() {
   useDocumentTitle("store.pk — Wholesale from Pakistan's Manufacturers");
-  const { products, suppliers } = useStore();
   const verified = suppliers.filter((supplier) => supplier.verified).slice(0, 4);
 
   return (
@@ -48,9 +47,6 @@ export default function Home() {
                 <Link to="/products">
                   Start sourcing <ArrowRight />
                 </Link>
-              </Button>
-              <Button asChild variant="on-dark" size="xl">
-                <Link to="/sell">Become a supplier</Link>
               </Button>
             </div>
           </div>
@@ -109,7 +105,7 @@ export default function Home() {
       </section>
 
       <section className="space-y-5">
-        <SectionTitle title="Source from industrial hubs" link="/products" />
+        <SectionTitle title="Source from industrial hubs" />
         <div className="grid gap-4 md:grid-cols-4">
           {hubs.map((hub) => (
             <Link
@@ -128,7 +124,7 @@ export default function Home() {
       </section>
 
       <section className="space-y-5">
-        <SectionTitle title="Top-ranked verified suppliers" link="/suppliers" />
+        <SectionTitle title="Top-ranked verified suppliers" />
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           {verified.map((supplier) => (
             <Link

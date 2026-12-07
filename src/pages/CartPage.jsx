@@ -1,15 +1,14 @@
 import { useState } from "react";
 import { Link, Navigate, useNavigate } from "react-router-dom";
 import { Minus, Plus, ShoppingCart, Trash2 } from "lucide-react";
-import { Button, Field, Input, Label, RadioGroup, RadioItem, Select, useDocumentTitle } from "../components/ui";
-import { PHONE, cityOptions, formatRs, getSupplier, normalizeCity, payments, priceForQty, quoteCart } from "../lib";
+import { Button, Field, Input, Label, RadioGroup, RadioItem, useDocumentTitle } from "../components/ui";
+import { PHONE, formatRs, getSupplier, payments, priceForQty, products, quoteCart } from "../lib";
 import { useStore } from "../store";
 
 export default function CartPage() {
-  const { cart, user, products, suppliers, setQty, removeFromCart, placeOrder, notify } = useStore();
+  const { cart, user, setQty, removeFromCart, placeOrder, notify } = useStore();
   const quote = quoteCart(cart, products);
   const [errors, setErrors] = useState({});
-  const [city, setCity] = useState(() => normalizeCity(user?.city));
   const [payment, setPayment] = useState("cod");
   const [placing, setPlacing] = useState(false);
   const navigate = useNavigate();
@@ -28,7 +27,7 @@ export default function CartPage() {
     const next = {};
     if (!data.name || data.name.trim().length < 2) next.name = "Enter your name";
     if (!PHONE.test((data.phone || "").trim())) next.phone = "Enter a Pakistani mobile number, e.g. 0300 1234567";
-    if (!data.city || data.city.trim().length < 2) next.city = "Select your city";
+    if (!data.city || data.city.trim().length < 2) next.city = "Enter your city";
     if (!data.address || data.address.trim().length < 5) next.address = "Enter a delivery address";
     setErrors(next);
     if (Object.keys(next).length || !quote.ok) return;
@@ -68,33 +67,26 @@ export default function CartPage() {
         {cart.map((line) => {
           const product = products.find((item) => item.id === line.productId);
           if (!product) return null;
-          const supplier = getSupplier(product.supplierId, suppliers);
+          const supplier = getSupplier(product.supplierId);
           const unit = priceForQty(product, line.quantity);
           const low = line.quantity < product.moq;
           return (
             <div key={line.productId} className="flex gap-4 rounded-xl border bg-card p-4 shadow-card">
-              <Link to={`/product/${product.id}`} className="shrink-0">
-                <img
-                  src={product.image}
-                  alt={product.title}
-                  width={96}
-                  height={96}
-                  loading="lazy"
-                  className="size-24 rounded-lg object-cover"
-                />
-              </Link>
+              <img
+                src={product.image}
+                alt={product.title}
+                width={96}
+                height={96}
+                loading="lazy"
+                className="size-24 shrink-0 rounded-lg object-cover"
+              />
               <div className="flex min-w-0 flex-1 flex-col gap-1">
                 <Link to={`/product/${product.id}`} className="line-clamp-2 text-sm font-semibold hover:text-primary">
                   {product.title}
                 </Link>
-                {supplier && (
-                  <p className="text-xs text-muted-foreground">
-                    <Link to={`/supplier/${supplier.id}`} className="hover:text-primary hover:underline">
-                      {supplier.name}
-                    </Link>{" "}
-                    · {supplier.city}
-                  </p>
-                )}
+                <p className="text-xs text-muted-foreground">
+                  {supplier?.name} · {supplier?.city}
+                </p>
                 <div className="mt-auto flex flex-wrap items-center gap-3 pt-2">
                   <div className="flex items-center rounded-full border">
                     <button
@@ -162,15 +154,8 @@ export default function CartPage() {
           <Field label="Mobile number" error={errors.phone}>
             <Input name="phone" placeholder="0300 1234567" autoComplete="tel" defaultValue={user?.phone ?? ""} />
           </Field>
-          <Field label="City / Tehsil / District" error={errors.city}>
-            <input type="hidden" name="city" value={city} />
-            <Select
-              searchable
-              value={city}
-              onValueChange={setCity}
-              placeholder="Select city, tehsil or district"
-              options={cityOptions}
-            />
+          <Field label="City" error={errors.city}>
+            <Input name="city" placeholder="Lahore" defaultValue={user?.city ?? ""} />
           </Field>
           <Field label="Delivery address" error={errors.address}>
             <Input name="address" placeholder="Shop / street / area" defaultValue={user?.address ?? ""} />
@@ -190,11 +175,7 @@ export default function CartPage() {
             {placing ? "Placing order…" : "Place order"}
           </Button>
           <p className="text-center text-xs text-muted-foreground">
-            Protected by{" "}
-            <Link to="/trade-assurance" className="font-semibold text-primary hover:underline">
-              Trade Assurance
-            </Link>
-            . The supplier will confirm your order and payment details by phone.
+            The supplier will confirm your order and payment details by phone.
           </p>
         </form>
       </aside>

@@ -1,9 +1,6 @@
 import { createContext, useContext, useEffect, useMemo, useState } from "react";
-import { products as defaultProducts, suppliers as defaultSuppliers } from "./lib";
 
 const KEY = "storepk-state-v1";
-const ADMIN_EMAIL = "admin@store.pk";
-const ADMIN_PASS = "admin123";
 
 const StoreContext = createContext(null);
 
@@ -19,27 +16,16 @@ function load() {
 
 const empty = {
   user: null,
-  admin: false,
   users: [],
   cart: [],
   orders: [],
   messages: [],
   rfqs: [],
   applications: [],
-  products: defaultProducts,
-  suppliers: defaultSuppliers,
 };
 
 export function StoreProvider({ children }) {
-  const [state, setState] = useState(() => {
-    const saved = load() || {};
-    return {
-      ...empty,
-      ...saved,
-      products: Array.isArray(saved.products) && saved.products.length ? saved.products : defaultProducts,
-      suppliers: Array.isArray(saved.suppliers) && saved.suppliers.length ? saved.suppliers : defaultSuppliers,
-    };
-  });
+  const [state, setState] = useState(() => ({ ...empty, ...(load() || {}) }));
   const [toast, setToast] = useState(null);
 
   useEffect(() => {
@@ -76,20 +62,6 @@ export function StoreProvider({ children }) {
 
     function signOut() {
       setState((current) => ({ ...current, user: null }));
-    }
-
-    function signInAdmin(email, password) {
-      if (email.trim().toLowerCase() !== ADMIN_EMAIL || password !== ADMIN_PASS) {
-        return { ok: false, error: "Invalid admin email or password." };
-      }
-      setState((current) => ({ ...current, admin: true }));
-      notify("Admin signed in", ADMIN_EMAIL);
-      return { ok: true };
-    }
-
-    function signOutAdmin() {
-      setState((current) => ({ ...current, admin: false }));
-      notify("Signed out of Admin");
     }
 
     function resetPassword(email, password) {
@@ -157,26 +129,17 @@ export function StoreProvider({ children }) {
       return { ok: true, orderNumber };
     }
 
-    function updateOrderStatus(orderId, status) {
-      setState((current) => ({
-        ...current,
-        orders: current.orders.map((order) => (order.id === orderId ? { ...order, status } : order)),
-      }));
-      notify("Order updated", `Status set to ${status}`);
-    }
-
-    function sendMessage({ supplierId, productId, body, userId, sender = "buyer" }) {
-      const targetUserId = userId || state.user?.id;
-      if (!targetUserId) return { ok: false, error: "Please sign in first" };
+    function sendMessage({ supplierId, productId, body }) {
+      if (!state.user) return { ok: false, error: "Please sign in first" };
       const text = body.trim();
       if (!text) return { ok: false, error: "Message is empty" };
       if (text.length > 2000) return { ok: false, error: "Message is too long (max 2000 characters)" };
       const message = {
         id: crypto.randomUUID(),
-        userId: targetUserId,
+        userId: state.user.id,
         supplierId,
         productId: productId || null,
-        sender,
+        sender: "buyer",
         body: text,
         createdAt: new Date().toISOString(),
       };
@@ -185,133 +148,17 @@ export function StoreProvider({ children }) {
     }
 
     function postRfq(rfq) {
-      setState((current) => ({
-        ...current,
-        rfqs: [{ id: crypto.randomUUID(), status: "open", ...rfq, createdAt: new Date().toISOString() }, ...current.rfqs],
-      }));
-    }
-
-    function updateRfqStatus(rfqId, status) {
-      setState((current) => ({
-        ...current,
-        rfqs: current.rfqs.map((rfq) => (rfq.id === rfqId ? { ...rfq, status } : rfq)),
-      }));
-      notify("RFQ updated", `Status set to ${status}`);
+      setState((current) => ({ ...current, rfqs: [...current.rfqs, { id: crypto.randomUUID(), ...rfq, createdAt: new Date().toISOString() }] }));
     }
 
     function applySupplier(application) {
       setState((current) => ({
         ...current,
-        applications: [
-          { id: crypto.randomUUID(), status: "pending", ...application, createdAt: new Date().toISOString() },
-          ...current.applications,
-        ],
+        applications: [...current.applications, { id: crypto.randomUUID(), ...application, createdAt: new Date().toISOString() }],
       }));
     }
 
-    function reviewApplication(appId, status) {
-      setState((current) => {
-        const app = current.applications.find((item) => item.id === appId);
-        let suppliers = current.suppliers;
-        if (app && status === "approved") {
-          const slug = app.company_name
-            .toLowerCase()
-            .replace(/[^a-z0-9]+/g, "-")
-            .replace(/^-|-$/g, "") || `supplier-${Date.now()}`;
-          const exists = suppliers.some((s) => s.id === slug || s.name.toLowerCase() === app.company_name.trim().toLowerCase());
-          if (!exists) {
-            suppliers = [
-              {
-                id: slug,
-                name: app.company_name.trim(),
-                city: app.city,
-                years: 1,
-                verified: true,
-                responseRate: 95,
-                rating: 4.8,
-              },
-              ...suppliers,
-            ];
-          }
-        }
-        return {
-          ...current,
-          suppliers,
-          applications: current.applications.map((item) => (item.id === appId ? { ...item, status } : item)),
-        };
-      });
-      notify("Application updated", status === "approved" ? "Supplier approved and added to catalog." : "Application rejected.");
-    }
-
-    function saveProduct(product) {
-      setState((current) => {
-        const exists = current.products.some((item) => item.id === product.id);
-        const products = exists
-          ? current.products.map((item) => (item.id === product.id ? product : item))
-          : [product, ...current.products];
-        return { ...current, products };
-      });
-      notify("Product saved", product.title);
-    }
-
-    function deleteProduct(productId) {
-      setState((current) => ({
-        ...current,
-        products: current.products.filter((item) => item.id !== productId),
-        cart: current.cart.filter((line) => line.productId !== productId),
-      }));
-      notify("Product deleted");
-    }
-
-    function toggleSupplierVerified(supplierId) {
-      setState((current) => ({
-        ...current,
-        suppliers: current.suppliers.map((s) => (s.id === supplierId ? { ...s, verified: !s.verified } : s)),
-      }));
-      notify("Supplier verification updated");
-    }
-
-    function addSupplier(supplier) {
-      setState((current) => ({
-        ...current,
-        suppliers: [supplier, ...current.suppliers],
-      }));
-      notify("Supplier added", supplier.name);
-    }
-
-    function resetCatalogDefaults() {
-      setState((current) => ({
-        ...current,
-        products: defaultProducts,
-        suppliers: defaultSuppliers,
-      }));
-      notify("Catalog restored", "Default products and suppliers restored.");
-    }
-
-    return {
-      notify,
-      signUp,
-      signIn,
-      signOut,
-      signInAdmin,
-      signOutAdmin,
-      resetPassword,
-      addToCart,
-      setQty,
-      removeFromCart,
-      placeOrder,
-      updateOrderStatus,
-      sendMessage,
-      postRfq,
-      updateRfqStatus,
-      applySupplier,
-      reviewApplication,
-      saveProduct,
-      deleteProduct,
-      toggleSupplierVerified,
-      addSupplier,
-      resetCatalogDefaults,
-    };
+    return { notify, signUp, signIn, signOut, resetPassword, addToCart, setQty, removeFromCart, placeOrder, sendMessage, postRfq, applySupplier };
   }, [state]);
 
   const value = { ...state, ...api, toast, dismissToast: () => setToast(null) };

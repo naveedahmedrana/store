@@ -2,11 +2,9 @@ import { Link, useSearchParams } from "react-router-dom";
 import { SearchX } from "lucide-react";
 import ProductCard from "../components/ProductCard";
 import { CategoryIcon, useDocumentTitle } from "../components/ui";
-import { categories, categoryBySlug, filterProducts } from "../lib";
-import { useStore } from "../store";
+import { categories, categoryBySlug, filterProducts, products, suppliers } from "../lib";
 
 export default function Products() {
-  const { products, suppliers } = useStore();
   const [params] = useSearchParams();
   const category = params.get("category") || "";
   const q = params.get("q") || "";

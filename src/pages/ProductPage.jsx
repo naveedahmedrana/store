@@ -12,18 +12,18 @@ import {
   Textarea,
   useDocumentTitle,
 } from "../components/ui";
-import { categoryBySlug, formatRs, getSupplier, priceForQty } from "../lib";
+import { categoryBySlug, formatRs, getSupplier, priceForQty, products } from "../lib";
 import { useStore } from "../store";
 
 export default function ProductPage() {
   const { id } = useParams();
-  const { user, products, suppliers, addToCart, sendMessage, notify } = useStore();
   const product = products.find((item) => item.id === id);
-  const supplier = product ? getSupplier(product.supplierId, suppliers) : null;
+  const supplier = product ? getSupplier(product.supplierId) : null;
   const category = product ? categoryBySlug(product.category) : null;
   const [qty, setQty] = useState(product?.moq ?? 1);
   const [open, setOpen] = useState(false);
   const [body, setBody] = useState("");
+  const { user, addToCart, sendMessage, notify } = useStore();
   const navigate = useNavigate();
   useDocumentTitle(product ? `${product.title} — store.pk` : "Product not found — store.pk");
 
@@ -170,12 +170,9 @@ export default function ProductPage() {
               <div>
                 <Link to={`/supplier/${supplier.id}`} className="font-semibold leading-tight hover:text-primary">{supplier.name}</Link>
                 {supplier.verified && (
-                  <Link
-                    to="/seller-verification"
-                    className="mt-0.5 flex items-center gap-1 text-xs font-medium text-verified hover:underline"
-                  >
+                  <p className="mt-0.5 flex items-center gap-1 text-xs font-medium text-verified">
                     <BadgeCheck className="size-3.5" /> Verified supplier
-                  </Link>
+                  </p>
                 )}
               </div>
             </div>

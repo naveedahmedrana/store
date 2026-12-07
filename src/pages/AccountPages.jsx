@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Link, Navigate, useSearchParams } from "react-router-dom";
 import { BadgeCheck, CircleCheck, MessageSquare, Package, Send } from "lucide-react";
 import { Button, Textarea, useDocumentTitle } from "../components/ui";
-import { formatRs, getSupplier, payments } from "../lib";
+import { formatRs, getSupplier, payments, products } from "../lib";
 import { useStore } from "../store";
 
 const statusClass = {
@@ -14,7 +14,7 @@ const statusClass = {
 };
 
 export function OrdersPage() {
-  const { user, orders, suppliers } = useStore();
+  const { user, orders } = useStore();
   const [params] = useSearchParams();
   const placed = params.get("placed");
   useDocumentTitle("My orders — store.pk");
@@ -30,29 +30,18 @@ export function OrdersPage() {
     <div className="container-page space-y-6 pt-8">
       <h1 className="text-3xl font-bold">My orders</h1>
       {placed && (
-        <div className="flex flex-wrap items-center gap-3 rounded-xl border border-primary bg-primary-soft p-4 text-sm">
+        <div className="flex items-center gap-3 rounded-xl border border-primary bg-primary-soft p-4 text-sm">
           <CircleCheck className="size-5 shrink-0 text-primary" />
-          <span>
-            Order <strong>{placed}</strong> placed. The supplier will call you to confirm delivery and payment.{" "}
-            <Link to="/trade-assurance" className="font-semibold text-primary hover:underline">
-              Covered by Trade Assurance
-            </Link>
-            .
-          </span>
+          <span>Order <strong>{placed}</strong> placed. The supplier will call you to confirm delivery and payment.</span>
         </div>
       )}
       {mine.length === 0 ? (
         <div className="flex flex-col items-center gap-3 rounded-xl border bg-card py-16 text-center shadow-card">
           <Package className="size-10 text-muted-foreground" />
           <p className="font-display text-lg font-semibold">No orders yet</p>
-          <div className="flex flex-wrap justify-center gap-3">
-            <Button asChild variant="cta">
-              <Link to="/products">Start sourcing</Link>
-            </Button>
-            <Button asChild variant="outline-primary">
-              <Link to="/rfq">Post a request</Link>
-            </Button>
-          </div>
+          <Button asChild variant="cta">
+            <Link to="/products">Start sourcing</Link>
+          </Button>
         </div>
       ) : (
         <div className="space-y-4">
@@ -66,30 +55,12 @@ export function OrdersPage() {
                 <span className={`ml-auto rounded-full px-3 py-0.5 text-xs font-semibold capitalize ${statusClass[order.status] || ""}`}>{order.status}</span>
               </header>
               <ul className="divide-y">
-                {order.items.map((item) => {
-                  const supplier = item.supplierId ? getSupplier(item.supplierId, suppliers) : null;
-                  return (
-                    <li key={item.productId} className="flex flex-wrap items-center justify-between gap-4 px-5 py-3 text-sm">
-                      <div className="min-w-0">
-                        <Link to={`/product/${item.productId}`} className="block truncate font-medium hover:text-primary hover:underline">
-                          {item.title}
-                        </Link>
-                        {supplier && (
-                          <p className="text-xs text-muted-foreground">
-                            <Link to={`/supplier/${supplier.id}`} className="hover:text-primary hover:underline">
-                              {supplier.name}
-                            </Link>{" "}
-                            ·{" "}
-                            <Link to={`/messages?supplier=${supplier.id}`} className="text-primary hover:underline">
-                              Message supplier
-                            </Link>
-                          </p>
-                        )}
-                      </div>
-                      <span className="shrink-0 text-muted-foreground">{item.quantity} {item.unit}s × {formatRs(item.unitPrice)}</span>
-                    </li>
-                  );
-                })}
+                {order.items.map((item) => (
+                  <li key={item.productId} className="flex items-center justify-between gap-4 px-5 py-3 text-sm">
+                    <span className="min-w-0 truncate">{item.title}</span>
+                    <span className="shrink-0 text-muted-foreground">{item.quantity} {item.unit}s × {formatRs(item.unitPrice)}</span>
+                  </li>
+                ))}
               </ul>
               <footer className="flex justify-end border-t px-5 py-3 text-sm">
                 Total: <span className="ml-2 font-display font-bold">{formatRs(order.total)}</span>
@@ -103,7 +74,7 @@ export function OrdersPage() {
 }
 
 export function MessagesPage() {
-  const { user, messages, products, suppliers, sendMessage, notify } = useStore();
+  const { user, messages, sendMessage, notify } = useStore();
   const [params] = useSearchParams();
   const supplierParam = params.get("supplier") || undefined;
   const [draft, setDraft] = useState("");
@@ -118,7 +89,7 @@ export function MessagesPage() {
   const newestFirst = [...mine].reverse();
   const supplierIds = Array.from(new Set(newestFirst.map((message) => message.supplierId)));
   const activeId = supplierParam ?? supplierIds[0];
-  const active = activeId ? getSupplier(activeId, suppliers) : undefined;
+  const active = activeId ? getSupplier(activeId) : undefined;
   const thread = mine.filter((message) => message.supplierId === activeId);
 
   function send(event) {
@@ -155,7 +126,7 @@ export function MessagesPage() {
       <div className="grid min-h-[520px] overflow-hidden rounded-2xl border bg-card shadow-card md:grid-cols-[280px_1fr]">
         <aside className="border-b md:border-b-0 md:border-r">
           {listIds.map((id) => {
-            const supplier = getSupplier(id, suppliers);
+            const supplier = getSupplier(id);
             const last = newestFirst.find((message) => message.supplierId === id);
             return (
               <Link
@@ -177,14 +148,9 @@ export function MessagesPage() {
         <section className="flex flex-col">
           {active && (
             <header className="flex items-center gap-2 border-b px-5 py-3">
-              <Link to={`/supplier/${active.id}`} className="font-semibold hover:text-primary hover:underline">
-                {active.name}
-              </Link>
+              <p className="font-semibold">{active.name}</p>
               {active.verified && <BadgeCheck className="size-4 text-verified" />}
               <span className="text-xs text-muted-foreground">· {active.city} · replies within 24 hours</span>
-              <Link to={`/supplier/${active.id}`} className="ml-auto text-xs font-semibold text-primary hover:underline">
-                View profile
-              </Link>
             </header>
           )}
           <div className="flex flex-1 flex-col gap-3 overflow-y-auto p-5">
@@ -199,11 +165,7 @@ export function MessagesPage() {
                     mineMessage ? "self-end bg-primary text-primary-foreground" : "self-start bg-muted"
                   }`}
                 >
-                  {product && (
-                    <Link to={`/product/${product.id}`} className="mb-1 block text-xs opacity-75 hover:opacity-100 hover:underline">
-                      Re: {product.title}
-                    </Link>
-                  )}
+                  {product && <p className="mb-1 text-xs opacity-75">Re: {product.title}</p>}
                   <p className="whitespace-pre-wrap">{message.body}</p>
                   <p className="mt-1 text-right text-[10px] opacity-60">
                     {new Date(message.createdAt).toLocaleString("en-GB", {

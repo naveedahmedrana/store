@@ -1,11 +1,9 @@
 import { Link } from "react-router-dom";
 import { BadgeCheck } from "lucide-react";
 import { formatRs, getSupplier, priceRange } from "../lib";
-import { useStore } from "../store";
 
 export default function ProductCard({ product }) {
-  const { suppliers } = useStore();
-  const supplier = getSupplier(product.supplierId, suppliers);
+  const supplier = getSupplier(product.supplierId);
   const { min, max } = priceRange(product);
   return (
     <Link

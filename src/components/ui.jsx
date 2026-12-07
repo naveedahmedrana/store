@@ -6,13 +6,12 @@ import {
   Briefcase,
   Check,
   ChevronDown,
-  Circle,
   Gem,
-  Search,
   Shirt,
   Sofa,
   Stethoscope,
   Trophy,
+  Circle,
   Wheat,
   X,
 } from "lucide-react";
@@ -122,25 +121,10 @@ export function Field({ label, error, children }) {
   );
 }
 
-/* ---------- Select (trigger + popover list, supports keyboard-searchable mode) ---------- */
-const MAX_VISIBLE_OPTIONS = 80;
-
-export function Select({
-  value,
-  onValueChange,
-  placeholder,
-  options,
-  className,
-  searchable = false,
-  searchPlaceholder = "Search city, tehsil or district…",
-}) {
+/* ---------- Select (trigger + popover list, same look as the original) ---------- */
+export function Select({ value, onValueChange, placeholder, options, className }) {
   const [open, setOpen] = useState(false);
-  const [query, setQuery] = useState("");
-  const [activeIndex, setActiveIndex] = useState(0);
   const ref = useRef(null);
-  const triggerRef = useRef(null);
-  const searchRef = useRef(null);
-  const listRef = useRef(null);
 
   useEffect(() => {
     if (!open) return undefined;
@@ -151,181 +135,41 @@ export function Select({
     return () => document.removeEventListener("mousedown", close);
   }, [open]);
 
-  const tokens = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
-  const filtered =
-    searchable && tokens.length > 0
-      ? options.filter((option) => {
-          const hay = option.searchText ?? `${option.label} ${option.hint ?? ""}`.toLowerCase();
-          return tokens.every((token) => hay.includes(token));
-        })
-      : options;
-  const visible = searchable ? filtered.slice(0, MAX_VISIBLE_OPTIONS) : filtered;
-
-  useEffect(() => {
-    if (!open) {
-      setQuery("");
-      return;
-    }
-    const idx = visible.findIndex((option) => option.value === value);
-    setActiveIndex(idx >= 0 ? idx : 0);
-    if (searchable) {
-      requestAnimationFrame(() => {
-        const input = searchRef.current;
-        if (!input) return;
-        input.focus();
-        const len = input.value.length;
-        input.setSelectionRange(len, len);
-      });
-    }
-  }, [open]);
-
-  useEffect(() => {
-    setActiveIndex(0);
-  }, [query]);
-
-  useEffect(() => {
-    if (!open || !listRef.current) return;
-    const activeEl = listRef.current.querySelector(`[data-option-index="${activeIndex}"]`);
-    activeEl?.scrollIntoView({ block: "nearest" });
-  }, [activeIndex, open]);
-
-  function commitOption(option) {
-    if (!option) return;
-    onValueChange(option.value);
-    setOpen(false);
-    setQuery("");
-    triggerRef.current?.focus();
-  }
-
-  function onTriggerKeyDown(event) {
-    if (event.key === "ArrowDown" || event.key === "ArrowUp") {
-      event.preventDefault();
-      setOpen(true);
-      return;
-    }
-    if (
-      searchable &&
-      event.key.length === 1 &&
-      !event.ctrlKey &&
-      !event.metaKey &&
-      !event.altKey &&
-      event.key !== " "
-    ) {
-      event.preventDefault();
-      setQuery(event.key);
-      setOpen(true);
-    }
-  }
-
-  function onListKeyDown(event) {
-    if (event.key === "ArrowDown") {
-      event.preventDefault();
-      if (visible.length > 0) setActiveIndex((prev) => (prev + 1) % visible.length);
-    } else if (event.key === "ArrowUp") {
-      event.preventDefault();
-      if (visible.length > 0) setActiveIndex((prev) => (prev - 1 + visible.length) % visible.length);
-    } else if (event.key === "Home") {
-      event.preventDefault();
-      setActiveIndex(0);
-    } else if (event.key === "End") {
-      event.preventDefault();
-      if (visible.length > 0) setActiveIndex(visible.length - 1);
-    } else if (event.key === "Enter") {
-      event.preventDefault();
-      commitOption(visible[activeIndex]);
-    } else if (event.key === "Escape") {
-      event.preventDefault();
-      setOpen(false);
-      triggerRef.current?.focus();
-    } else if (event.key === "Tab") {
-      setOpen(false);
-    }
-  }
-
   const selected = options.find((option) => option.value === value);
   return (
     <div className="relative" ref={ref}>
       <button
-        ref={triggerRef}
         type="button"
-        aria-haspopup="listbox"
-        aria-expanded={open}
         data-placeholder={selected ? undefined : ""}
         onClick={() => setOpen((current) => !current)}
-        onKeyDown={onTriggerKeyDown}
         className={cn(
           "flex h-9 w-full items-center justify-between whitespace-nowrap rounded-md border border-input bg-transparent px-3 py-2 text-sm shadow-sm ring-offset-background cursor-pointer data-[placeholder]:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-ring disabled:cursor-not-allowed disabled:opacity-50 [&>span]:line-clamp-1",
           className
         )}
       >
-        <span className="truncate text-left">{selected ? selected.label : placeholder}</span>
-        <ChevronDown className="h-4 w-4 shrink-0 opacity-50" />
+        <span>{selected ? selected.label : placeholder}</span>
+        <ChevronDown className="h-4 w-4 opacity-50" />
       </button>
       {open && (
-        <div
-          onKeyDown={onListKeyDown}
-          className="absolute left-0 top-full z-50 mt-1 max-h-[300px] min-w-[8rem] w-full overflow-y-auto rounded-md border bg-popover p-1 text-popover-foreground shadow-md"
-        >
-          {searchable && (
-            <div className="sticky top-0 z-10 border-b bg-popover p-1 pb-2">
-              <div className="relative">
-                <Search className="pointer-events-none absolute left-2 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" />
-                <input
-                  ref={searchRef}
-                  type="text"
-                  value={query}
-                  onChange={(event) => setQuery(event.target.value)}
-                  placeholder={searchPlaceholder}
-                  aria-label={searchPlaceholder}
-                  className="h-8 w-full rounded-sm bg-muted pl-8 pr-2 text-sm outline-none placeholder:text-muted-foreground"
-                />
-              </div>
-            </div>
-          )}
-          <div ref={listRef} role="listbox" className="pt-1">
-            {visible.length === 0 ? (
-              <p className="px-2 py-3 text-center text-xs text-muted-foreground">
-                No matching city, tehsil or district
-              </p>
-            ) : (
-              visible.map((option, index) => {
-                const isSelected = option.value === value;
-                const isActive = searchable && index === activeIndex;
-                return (
-                  <button
-                    key={option.value}
-                    type="button"
-                    role="option"
-                    aria-selected={isSelected}
-                    data-option-index={index}
-                    onMouseEnter={() => setActiveIndex(index)}
-                    onClick={() => commitOption(option)}
-                    className={cn(
-                      "relative flex w-full cursor-pointer select-none flex-col items-start rounded-sm py-1.5 pl-2 pr-8 text-left text-sm outline-none hover:bg-accent hover:text-accent-foreground",
-                      isActive && "bg-accent text-accent-foreground"
-                    )}
-                  >
-                    <span className="w-full truncate font-medium">
-                      {option.tehsil ?? option.label}
-                    </span>
-                    {option.hint && (
-                      <span className="w-full truncate text-xs text-muted-foreground">{option.hint}</span>
-                    )}
-                    {isSelected && (
-                      <span className="absolute right-2 top-1/2 flex h-3.5 w-3.5 -translate-y-1/2 items-center justify-center">
-                        <Check className="h-4 w-4" />
-                      </span>
-                    )}
-                  </button>
-                );
-              })
-            )}
-            {searchable && filtered.length > MAX_VISIBLE_OPTIONS && (
-              <p className="px-2 py-1.5 text-center text-[11px] text-muted-foreground">
-                Showing {MAX_VISIBLE_OPTIONS} of {filtered.length} — type to narrow results
-              </p>
-            )}
-          </div>
+        <div className="absolute left-0 top-full z-50 mt-1 min-w-[8rem] w-full overflow-hidden rounded-md border bg-popover p-1 text-popover-foreground shadow-md">
+          {options.map((option) => (
+            <button
+              key={option.value}
+              type="button"
+              onClick={() => {
+                onValueChange(option.value);
+                setOpen(false);
+              }}
+              className="relative flex w-full cursor-default select-none items-center rounded-sm py-1.5 pl-2 pr-8 text-sm outline-none hover:bg-accent hover:text-accent-foreground"
+            >
+              {option.label}
+              {option.value === value && (
+                <span className="absolute right-2 flex h-3.5 w-3.5 items-center justify-center">
+                  <Check className="h-4 w-4" />
+                </span>
+              )}
+            </button>
+          ))}
         </div>
       )}
     </div>

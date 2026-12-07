@@ -67,9 +67,6 @@ function AccountMenu({ user, onSignOut }) {
           <Link to="/cart" className={item}>
             <ShoppingCart /> Cart
           </Link>
-          <Link to="/admin" className={item}>
-            <ShieldCheck /> Admin panel
-          </Link>
           <div className="-mx-1 my-1 h-px bg-muted" />
           <button type="button" onClick={onSignOut} className={`${item} w-full`}>
             <LogOut /> Sign out
@@ -112,9 +109,9 @@ export default function Layout({ children }) {
               Pakistan's B2B marketplace — source direct from verified manufacturers
             </span>
             <div className="flex items-center gap-4">
-              <Link to="/logistics" className="flex items-center gap-1 hover:underline">
+              <span className="flex items-center gap-1">
                 <Globe className="size-3.5" /> Deliver to: Pakistan
-              </Link>
+              </span>
               <span>English · PKR</span>
             </div>
           </div>
@@ -176,9 +173,6 @@ export default function Layout({ children }) {
             </Link>
           ))}
           <div className="ml-auto flex shrink-0 items-center gap-6">
-            <Link to="/suppliers" className="hidden text-muted-foreground hover:text-primary md:block">
-              Suppliers
-            </Link>
             <Link
               to="/trade-assurance"
               className="hidden items-center gap-1.5 text-muted-foreground hover:text-primary xl:flex"
@@ -187,12 +181,6 @@ export default function Layout({ children }) {
             </Link>
             <Link to="/sell" className="hidden text-muted-foreground hover:text-primary lg:block">
               Sell on store.pk
-            </Link>
-            <Link to="/help" className="hidden text-muted-foreground hover:text-primary lg:block">
-              Help
-            </Link>
-            <Link to="/admin" className="hidden text-muted-foreground hover:text-primary lg:block">
-              Admin
             </Link>
             <Link to="/rfq" className="text-cta hover:underline">
               Request for Quotation
@@ -212,20 +200,15 @@ export default function Layout({ children }) {
             </p>
           </div>
           <FooterColumn title="Categories">
-            {categories.map((category) => (
+            {categories.slice(0, 5).map((category) => (
               <Link key={category.slug} to={`/products?category=${category.slug}`} className={footerLink}>
                 {category.name}
               </Link>
             ))}
-            <Link to="/products" className={footerLink}>All categories</Link>
           </FooterColumn>
           <FooterColumn title="Buy on store.pk">
             <Link to="/rfq" className={footerLink}>Request for Quotation</Link>
             <Link to="/products" className={footerLink}>Browse products</Link>
-            <Link to="/suppliers" className={footerLink}>Browse suppliers</Link>
-            <Link to="/orders" className={footerLink}>My orders</Link>
-            <Link to="/messages" className={footerLink}>Messages</Link>
-            <Link to="/cart" className={footerLink}>Cart</Link>
             <Link to="/trade-assurance" className={footerLink}>Trade Assurance</Link>
             <Link to="/logistics" className={footerLink}>Logistics across Pakistan</Link>
           </FooterColumn>
@@ -233,8 +216,6 @@ export default function Layout({ children }) {
             <Link to="/sell" className={footerLink}>Become a supplier</Link>
             <Link to="/seller-verification" className={footerLink}>Seller verification</Link>
             <Link to="/help" className={footerLink}>Help centre</Link>
-            <Link to="/auth" className={footerLink}>Sign in / Join</Link>
-            <Link to="/admin" className={footerLink}>Admin panel</Link>
           </FooterColumn>
         </div>
         <div className="border-t border-primary-foreground/10">
