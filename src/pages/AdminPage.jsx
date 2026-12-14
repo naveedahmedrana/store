@@ -1374,10 +1374,13 @@ export default function AdminPage() {
                           </span>
                         </div>
                         <p className="text-xs text-muted-foreground">
-                          {order.buyerAccount?.email ? `Account: ${order.buyerAccount.email} · ` : ""}
+                          {(order.email || order.buyerAccount?.email) ? `Account: ${order.email || order.buyerAccount.email} · ` : ""}
                           {order.phone ? `Phone: ${order.phone} · ` : ""}
-                          {order.deliveryCity}
+                          {[order.deliveryCity, order.tehsil, order.district].filter(Boolean).join(", ")}
                           {order.address ? ` · ${order.address}` : ""}
+                          {order.shippingLabel
+                            ? ` · Shipping: ${order.shippingLabel} (${Number(order.shippingFee) === 0 ? "Rs 0" : formatRs(order.shippingFee)})`
+                            : ""}
                           {` · Payment: ${payments.find((m) => m.id === order.paymentMethod)?.label ?? order.paymentMethod}`}
                         </p>
                       </div>

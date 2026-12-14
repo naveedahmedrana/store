@@ -1,4 +1,4 @@
-import { PAKISTAN_LOCATIONS, getTehsilsForDistrict } from "../data/pakistanLocations";
+import { ALL_PAKISTAN_CITIES, PAKISTAN_LOCATIONS, getCitiesForDistrict, getTehsilsForDistrict } from "../data/pakistanLocations";
 import { Input, Label } from "./ui";
 
 const selectClass =
@@ -13,9 +13,17 @@ export default function PakistanLocationFields({
   onTehsilChange,
   onCityChange,
   onAddressChange,
+  errors = {},
+  addressRequired = true,
+  addressLabel = "Delivery address",
+  addressPlaceholder = "Shop / Factory / Street / Area",
   idPrefix = "loc",
 }) {
   const tehsils = getTehsilsForDistrict(district);
+  const cityOptions = district ? getCitiesForDistrict(district) : ALL_PAKISTAN_CITIES;
+  const localCities = district ? cityOptions.slice(0, tehsils.length + 1) : [];
+  const otherCities = district ? cityOptions.slice(tehsils.length + 1) : ALL_PAKISTAN_CITIES;
+  const hasExactCityOption = !city || cityOptions.includes(city);
 
   return (
     <div className="space-y-3">
@@ -30,6 +38,9 @@ export default function PakistanLocationFields({
               const nextDistrict = event.target.value;
               onDistrictChange(nextDistrict);
               onTehsilChange("");
+              if (nextDistrict && (!city || ALL_PAKISTAN_CITIES.includes(city))) {
+                onCityChange(nextDistrict);
+              }
             }}
             className={selectClass}
             required
@@ -45,6 +56,7 @@ export default function PakistanLocationFields({
               </optgroup>
             ))}
           </select>
+          {errors.district && <p className="text-xs text-destructive">{errors.district}</p>}
         </div>
 
         <div className="space-y-1.5">
@@ -57,7 +69,7 @@ export default function PakistanLocationFields({
             onChange={(event) => {
               const nextTehsil = event.target.value;
               onTehsilChange(nextTehsil);
-              if (!city || tehsils.includes(city) || city === district) {
+              if (nextTehsil) {
                 onCityChange(nextTehsil);
               }
             }}
@@ -71,33 +83,64 @@ export default function PakistanLocationFields({
               </option>
             ))}
           </select>
+          {errors.tehsil && <p className="text-xs text-destructive">{errors.tehsil}</p>}
         </div>
       </div>
 
-      <div className="grid gap-3 sm:grid-cols-2">
-        <div className="space-y-1.5">
-          <Label htmlFor={`${idPrefix}-city`}>City / Town name *</Label>
-          <Input
-            id={`${idPrefix}-city`}
-            name="city"
-            value={city}
-            onChange={(event) => onCityChange(event.target.value)}
-            placeholder="e.g. Faisalabad, Sialkot, Lahore"
-            required
-          />
-        </div>
+      <div className="space-y-1.5">
+        <Label htmlFor={`${idPrefix}-city`}>City *</Label>
+        <select
+          id={`${idPrefix}-city`}
+          name="city"
+          value={city}
+          onChange={(event) => onCityChange(event.target.value)}
+          className={selectClass}
+          required
+        >
+          <option value="">Select City</option>
+          {!hasExactCityOption && <option value={city}>{city}</option>}
+          {district && localCities.length > 0 ? (
+            <>
+              <optgroup label={`${district} District & Tehsils`}>
+                {localCities.map((item) => (
+                  <option key={`local-${item}`} value={item}>
+                    {item}
+                  </option>
+                ))}
+              </optgroup>
+              <optgroup label="All Pakistan Cities">
+                {otherCities.map((item) => (
+                  <option key={`all-${item}`} value={item}>
+                    {item}
+                  </option>
+                ))}
+              </optgroup>
+            </>
+          ) : (
+            ALL_PAKISTAN_CITIES.map((item) => (
+              <option key={item} value={item}>
+                {item}
+              </option>
+            ))
+          )}
+        </select>
+        {errors.city && <p className="text-xs text-destructive">{errors.city}</p>}
+      </div>
 
-        <div className="space-y-1.5">
-          <Label htmlFor={`${idPrefix}-address`}>Address *</Label>
-          <Input
-            id={`${idPrefix}-address`}
-            name="address"
-            value={address}
-            onChange={(event) => onAddressChange(event.target.value)}
-            placeholder="Shop / Factory / Street / Area"
-            required
-          />
-        </div>
+      <div className="space-y-1.5">
+        <Label htmlFor={`${idPrefix}-address`}>
+          {addressLabel}
+          {addressRequired ? " *" : " (optional for Self Pick)"}
+        </Label>
+        <Input
+          id={`${idPrefix}-address`}
+          name="address"
+          value={address}
+          onChange={(event) => onAddressChange(event.target.value)}
+          placeholder={addressPlaceholder}
+          required={addressRequired}
+        />
+        {errors.address && <p className="text-xs text-destructive">{errors.address}</p>}
       </div>
     </div>
   );

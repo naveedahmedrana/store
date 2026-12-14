@@ -638,15 +638,36 @@ export function StoreProvider({ children }) {
       const createdAt = new Date(now).toISOString();
       const fulfillmentWindowHours = Math.min(QUOTE_MAX_HOURS, Math.max(1, Number(details.fulfillmentWindowHours) || QUOTE_MAX_HOURS));
       const quoteDueAt = new Date(now + fulfillmentWindowHours * 3600 * 1000).toISOString();
+      const shippingMethod = details.shippingMethod || "standard";
+      const shippingFee = shippingMethod === "self_pick" ? 0 : Math.max(0, Math.round(Number(details.shippingFee) || 0));
+      const shippingLabel =
+        details.shippingLabel ||
+        (shippingMethod === "self_pick"
+          ? "Self Pick (Supplier Hub)"
+          : shippingMethod === "express"
+            ? "Express Cargo (24–48h)"
+            : "Standard Delivery (3–5 Days)");
+      const subtotal = Number(quote.total) || 0;
+      const grandTotal = subtotal + shippingFee;
+      const resolvedAddress =
+        String(details.address ?? "").trim() ||
+        (shippingMethod === "self_pick" ? "Self Pick from Supplier" : "");
       const order = {
         id: crypto.randomUUID(),
         orderNumber,
         userId: state.user.id,
         status: "pending",
-        total: quote.total,
+        subtotal,
+        shippingMethod,
+        shippingLabel,
+        shippingFee,
+        total: grandTotal,
+        district: details.district || "",
+        tehsil: details.tehsil || "",
         deliveryCity: details.city,
-        address: details.address,
+        address: resolvedAddress,
         phone: details.phone,
+        email: details.email || state.user.email || "",
         name: details.name,
         paymentMethod: details.payment,
         createdAt,
@@ -662,10 +683,12 @@ export function StoreProvider({ children }) {
         cart: details.sourceQuoteId ? current.cart : current.cart.filter((line) => line.userId !== current.user?.id),
         user: {
           ...current.user,
-          fullName: current.user.fullName || details.name,
-          phone: details.phone,
-          city: details.city,
-          address: details.address,
+          fullName: details.name || current.user.fullName,
+          phone: details.phone || current.user.phone,
+          district: details.district || current.user.district,
+          tehsil: details.tehsil || current.user.tehsil,
+          city: details.city || current.user.city,
+          address: resolvedAddress || current.user.address,
         },
       }));
       return { ok: true, orderNumber };

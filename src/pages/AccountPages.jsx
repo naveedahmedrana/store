@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Link, Navigate, useSearchParams } from "react-router-dom";
-import { ArrowLeftRight, BadgeCheck, CircleCheck, Clock, FileText, Heart, MessageSquare, Package, Send, Star, Trash2 } from "lucide-react";
+import { ArrowLeftRight, BadgeCheck, CircleCheck, Clock, FileText, Heart, MessageSquare, Package, Send, Star, Trash2, Truck } from "lucide-react";
+import PakistanLocationFields from "../components/PakistanLocationFields";
 import ProductCard from "../components/ProductCard";
 import {
   Button,
@@ -17,7 +18,8 @@ import {
   Textarea,
   useDocumentTitle,
 } from "../components/ui";
-import { PHONE, formatRs, getSlaStatus, payments, priceForQty, priceRange } from "../lib";
+import { inferDistrictFromCity } from "../data/pakistanLocations";
+import { PHONE, SHIPPING_OPTIONS, formatRs, getShippingOption, getSlaStatus, payments, priceForQty, priceRange } from "../lib";
 import { useStore } from "../store";
 
 const statusClass = {
@@ -40,9 +42,13 @@ export function OrdersPage() {
   const placed = params.get("placed");
   const [acceptTarget, setAcceptTarget] = useState(null);
   const [checkoutName, setCheckoutName] = useState("");
+  const [checkoutEmail, setCheckoutEmail] = useState("");
   const [checkoutPhone, setCheckoutPhone] = useState("");
+  const [checkoutDistrict, setCheckoutDistrict] = useState("");
+  const [checkoutTehsil, setCheckoutTehsil] = useState("");
   const [checkoutCity, setCheckoutCity] = useState("");
   const [checkoutAddress, setCheckoutAddress] = useState("");
+  const [checkoutShipping, setCheckoutShipping] = useState("standard");
   const [checkoutPayment, setCheckoutPayment] = useState("cod");
   const [acceptError, setAcceptError] = useState("");
   useDocumentTitle("My orders & quotes — store.pk");
@@ -61,11 +67,17 @@ export function OrdersPage() {
   );
 
   function openAcceptModal(rfq, quote) {
+    const initialCity = rfq.city || user.city || "";
+    const initialDistrict = user.district || inferDistrictFromCity(initialCity) || "";
     setAcceptTarget({ rfq, quote });
-    setCheckoutName(user.fullName || rfq.buyerName || "");
+    setCheckoutName(user.fullName || user.companyName || rfq.buyerName || user.email?.split("@")[0] || "");
+    setCheckoutEmail(user.email || rfq.buyerEmail || "");
     setCheckoutPhone(user.phone || rfq.phone || "");
-    setCheckoutCity(rfq.city || user.city || "");
+    setCheckoutDistrict(initialDistrict);
+    setCheckoutTehsil(user.tehsil || "");
+    setCheckoutCity(initialCity);
     setCheckoutAddress(user.address || "");
+    setCheckoutShipping("standard");
     setCheckoutPayment("cod");
     setAcceptError("");
   }
@@ -78,23 +90,42 @@ export function OrdersPage() {
       setAcceptError("Enter your name.");
       return;
     }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(checkoutEmail.trim())) {
+      setAcceptError("Enter a valid email address.");
+      return;
+    }
     if (!PHONE.test(checkoutPhone.trim())) {
       setAcceptError("Enter a Pakistani mobile number, e.g. 0300 1234567.");
       return;
     }
-    if (checkoutCity.trim().length < 2) {
-      setAcceptError("Enter your delivery city.");
+    if (!checkoutDistrict) {
+      setAcceptError("Select your district in Pakistan.");
       return;
     }
-    if (checkoutAddress.trim().length < 5) {
+    if (!checkoutTehsil) {
+      setAcceptError("Select your tehsil.");
+      return;
+    }
+    if (checkoutCity.trim().length < 2) {
+      setAcceptError("Select your delivery city.");
+      return;
+    }
+    if (checkoutShipping !== "self_pick" && checkoutAddress.trim().length < 5) {
       setAcceptError("Enter your full delivery address.");
       return;
     }
+    const chosenShipping = getShippingOption(checkoutShipping);
     const result = acceptSellerQuote(acceptTarget.rfq.id, acceptTarget.quote.id, {
       name: checkoutName.trim(),
+      email: checkoutEmail.trim(),
       phone: checkoutPhone.trim(),
+      district: checkoutDistrict,
+      tehsil: checkoutTehsil,
       city: checkoutCity.trim(),
-      address: checkoutAddress.trim(),
+      address: checkoutAddress.trim() || (checkoutShipping === "self_pick" ? "Self Pick from Supplier" : ""),
+      shippingMethod: chosenShipping.id,
+      shippingLabel: chosenShipping.label,
+      shippingFee: chosenShipping.fee,
       payment: checkoutPayment,
     });
     if (!result.ok) {
@@ -240,7 +271,10 @@ export function OrdersPage() {
                     <span className="text-muted-foreground">
                       {new Date(order.createdAt).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}
                     </span>
-                    <span className="text-muted-foreground">Deliver to {order.deliveryCity}</span>
+                    <span className="text-muted-foreground">
+                      {order.shippingMethod === "self_pick" ? "Self Pick" : "Deliver to"}{" "}
+                      {[order.deliveryCity, order.tehsil, order.district].filter(Boolean).join(", ")}
+                    </span>
                     <span className="text-muted-foreground">
                       {payments.find((method) => method.id === order.paymentMethod)?.label ?? order.paymentMethod}
                     </span>
@@ -291,6 +325,12 @@ export function OrdersPage() {
                         : order.sellerNote
                           ? `Seller update: ${order.sellerNote}`
                           : "24–48h seller fulfillment window"}
+                      {order.shippingLabel && (
+                        <>
+                          {" · "}
+                          {order.shippingLabel}: {Number(order.shippingFee) === 0 ? "Rs 0" : formatRs(order.shippingFee)}
+                        </>
+                      )}
                     </span>
                     <div>
                       Total: <span className="ml-2 font-display font-bold">{formatRs(order.total)}</span>
@@ -303,60 +343,95 @@ export function OrdersPage() {
         )}
       </section>
 
-      <Dialog open={Boolean(acceptTarget)} onClose={() => setAcceptTarget(null)}>
-        {acceptTarget && (
-          <form onSubmit={submitAcceptQuote} className="space-y-4">
-            <DialogHeader>
-              <DialogTitle className="pr-8">Accept Quote & Place Order</DialogTitle>
-              <DialogDescription>
-                Order <strong>{acceptTarget.rfq.product}</strong> ({acceptTarget.rfq.quantity} units) from{" "}
-                <strong>{acceptTarget.quote.sellerName}</strong> for{" "}
-                <strong>{formatRs(acceptTarget.quote.totalPrice)}</strong> ({acceptTarget.quote.fulfillmentHours}h fulfillment).
-              </DialogDescription>
-            </DialogHeader>
-            {acceptError && (
-              <p className="rounded-lg border border-destructive/50 bg-muted p-2.5 text-xs text-destructive">
-                {acceptError}
-              </p>
-            )}
-            <div className="grid gap-3 sm:grid-cols-2">
-              <Field label="Full name *">
-                <Input value={checkoutName} onChange={(e) => setCheckoutName(e.target.value)} required />
+      <Dialog open={Boolean(acceptTarget)} onClose={() => setAcceptTarget(null)} className="max-h-[92vh] overflow-y-auto">
+        {acceptTarget && (() => {
+          const modalShipping = getShippingOption(checkoutShipping);
+          const modalTotal = acceptTarget.quote.totalPrice + modalShipping.fee;
+          return (
+            <form onSubmit={submitAcceptQuote} className="space-y-4">
+              <DialogHeader>
+                <DialogTitle className="pr-8">Accept Quote & Place Order</DialogTitle>
+                <DialogDescription>
+                  Order <strong>{acceptTarget.rfq.product}</strong> ({acceptTarget.rfq.quantity} units) from{" "}
+                  <strong>{acceptTarget.quote.sellerName}</strong> for{" "}
+                  <strong>{formatRs(acceptTarget.quote.totalPrice)}</strong> ({acceptTarget.quote.fulfillmentHours}h fulfillment).
+                </DialogDescription>
+              </DialogHeader>
+              {acceptError && (
+                <p className="rounded-lg border border-destructive/50 bg-muted p-2.5 text-xs text-destructive">
+                  {acceptError}
+                </p>
+              )}
+              <div className="grid gap-3 sm:grid-cols-2">
+                <Field label="Full name *">
+                  <Input value={checkoutName} onChange={(e) => setCheckoutName(e.target.value)} required />
+                </Field>
+                <Field label="Mobile number *">
+                  <Input value={checkoutPhone} onChange={(e) => setCheckoutPhone(e.target.value)} required />
+                </Field>
+              </div>
+              <Field label="Email *">
+                <Input type="email" value={checkoutEmail} onChange={(e) => setCheckoutEmail(e.target.value)} required />
               </Field>
-              <Field label="Mobile number *">
-                <Input value={checkoutPhone} onChange={(e) => setCheckoutPhone(e.target.value)} required />
-              </Field>
-            </div>
-            <Field label="Delivery city *">
-              <Input value={checkoutCity} onChange={(e) => setCheckoutCity(e.target.value)} required />
-            </Field>
-            <Field label="Delivery address *">
-              <Input value={checkoutAddress} onChange={(e) => setCheckoutAddress(e.target.value)} placeholder="Shop / street / area" required />
-            </Field>
-            <div className="space-y-2">
-              <Label>Payment method</Label>
-              <RadioGroup value={checkoutPayment} className="grid grid-cols-2 gap-2">
-                {payments.map((method) => (
-                  <RadioItem
-                    key={method.id}
-                    checked={checkoutPayment === method.id}
-                    onSelect={() => setCheckoutPayment(method.id)}
-                  >
-                    {method.label}
-                  </RadioItem>
-                ))}
-              </RadioGroup>
-            </div>
-            <DialogFooter>
-              <Button type="button" variant="outline" onClick={() => setAcceptTarget(null)}>
-                Cancel
-              </Button>
-              <Button type="submit" variant="cta">
-                Confirm Order ({formatRs(acceptTarget.quote.totalPrice)})
-              </Button>
-            </DialogFooter>
-          </form>
-        )}
+              <PakistanLocationFields
+                idPrefix="quote-checkout"
+                district={checkoutDistrict}
+                tehsil={checkoutTehsil}
+                city={checkoutCity}
+                address={checkoutAddress}
+                addressRequired={checkoutShipping !== "self_pick"}
+                addressPlaceholder={checkoutShipping === "self_pick" ? "Optional — collecting from supplier" : "Shop / street / area"}
+                onDistrictChange={setCheckoutDistrict}
+                onTehsilChange={setCheckoutTehsil}
+                onCityChange={setCheckoutCity}
+                onAddressChange={setCheckoutAddress}
+              />
+              <div className="space-y-2">
+                <Label className="flex items-center gap-1.5">
+                  <Truck className="size-4 text-primary" /> Shipping option & charges *
+                </Label>
+                <RadioGroup value={checkoutShipping} className="grid gap-2">
+                  {SHIPPING_OPTIONS.map((option) => (
+                    <RadioItem
+                      key={option.id}
+                      checked={checkoutShipping === option.id}
+                      onSelect={() => setCheckoutShipping(option.id)}
+                    >
+                      <div className="flex flex-1 items-center justify-between gap-2 text-xs">
+                        <span>{option.label}</span>
+                        <span className={`font-bold ${option.fee === 0 ? "text-primary" : "text-foreground"}`}>
+                          {option.fee === 0 ? "Rs 0" : formatRs(option.fee)}
+                        </span>
+                      </div>
+                    </RadioItem>
+                  ))}
+                </RadioGroup>
+              </div>
+              <div className="space-y-2">
+                <Label>Payment method</Label>
+                <RadioGroup value={checkoutPayment} className="grid grid-cols-2 gap-2">
+                  {payments.map((method) => (
+                    <RadioItem
+                      key={method.id}
+                      checked={checkoutPayment === method.id}
+                      onSelect={() => setCheckoutPayment(method.id)}
+                    >
+                      {method.label}
+                    </RadioItem>
+                  ))}
+                </RadioGroup>
+              </div>
+              <DialogFooter>
+                <Button type="button" variant="outline" onClick={() => setAcceptTarget(null)}>
+                  Cancel
+                </Button>
+                <Button type="submit" variant="cta">
+                  Confirm Order ({formatRs(modalTotal)})
+                </Button>
+              </DialogFooter>
+            </form>
+          );
+        })()}
       </Dialog>
     </div>
   );

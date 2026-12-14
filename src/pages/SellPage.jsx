@@ -814,13 +814,17 @@ export default function SellPage() {
                           <p className="font-semibold text-foreground">Buyer Details</p>
                           <p className="mt-0.5 text-muted-foreground">
                             <strong className="text-foreground">{order.name}</strong> · {order.phone}
+                            {order.email ? ` · ${order.email}` : ""}
                           </p>
                         </div>
                         <div>
-                          <p className="font-semibold text-foreground">Delivery Destination</p>
+                          <p className="font-semibold text-foreground">Delivery Destination & Shipping</p>
                           <p className="mt-0.5 text-muted-foreground">
-                            {order.deliveryCity}
+                            {[order.deliveryCity, order.tehsil, order.district].filter(Boolean).join(", ")}
                             {order.address ? ` — ${order.address}` : ""}
+                            {order.shippingLabel
+                              ? ` · ${order.shippingLabel} (${Number(order.shippingFee) === 0 ? "Rs 0" : formatRs(order.shippingFee)})`
+                              : ""}
                           </p>
                         </div>
                       </div>

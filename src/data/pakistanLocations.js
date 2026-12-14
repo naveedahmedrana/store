@@ -216,3 +216,66 @@ export function getTehsilsForDistrict(districtName) {
   const found = ALL_DISTRICTS.find((d) => d.name === districtName);
   return found ? found.tehsils : [];
 }
+
+const MAJOR_CITIES = [
+  "Lahore",
+  "Karachi",
+  "Islamabad",
+  "Rawalpindi",
+  "Faisalabad",
+  "Sialkot",
+  "Gujranwala",
+  "Multan",
+  "Peshawar",
+  "Quetta",
+  "Hyderabad",
+  "Sukkur",
+  "Abbottabad",
+  "Bahawalpur",
+  "Sargodha",
+  "Sahiwal",
+  "Gujrat",
+  "Rahim Yar Khan",
+  "Jhelum",
+  "Sheikhupura",
+  "Kasur",
+  "Okara",
+  "Mardan",
+  "Swat",
+  "Mirpur",
+  "Muzaffarabad",
+  "Gilgit",
+  "Skardu",
+  "Gwadar",
+  "Khewra",
+];
+
+export const ALL_PAKISTAN_CITIES = Array.from(
+  new Set([
+    ...MAJOR_CITIES,
+    ...ALL_DISTRICTS.flatMap((district) => [district.name, ...district.tehsils]),
+  ])
+).sort((a, b) => a.localeCompare(b));
+
+export function getCitiesForDistrict(districtName) {
+  const found = ALL_DISTRICTS.find((d) => d.name === districtName);
+  if (!found) return ALL_PAKISTAN_CITIES;
+  const prioritized = Array.from(new Set([found.name, ...found.tehsils]));
+  const prioritizedSet = new Set(prioritized);
+  const others = ALL_PAKISTAN_CITIES.filter((city) => !prioritizedSet.has(city));
+  return [...prioritized, ...others];
+}
+
+export function inferDistrictFromCity(cityName) {
+  const normalized = String(cityName ?? "").trim().toLowerCase();
+  if (!normalized) return "";
+  const byDistrict = ALL_DISTRICTS.find((d) => d.name.toLowerCase() === normalized);
+  if (byDistrict) return byDistrict.name;
+  const byPrefix = ALL_DISTRICTS.find((d) => normalized.startsWith(d.name.toLowerCase()));
+  if (byPrefix) return byPrefix.name;
+  const byTehsil = ALL_DISTRICTS.find((d) =>
+    d.tehsils.some((t) => t.toLowerCase() === normalized)
+  );
+  return byTehsil ? byTehsil.name : "";
+}
+

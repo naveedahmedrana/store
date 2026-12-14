@@ -2,14 +2,15 @@ import { useState } from "react";
 import { Link } from "react-router-dom";
 import { CircleCheck, FileText, FileUp, Users, X, Zap } from "lucide-react";
 import { Button, Field, Input, Textarea, useDocumentTitle } from "../components/ui";
+import { ALL_PAKISTAN_CITIES } from "../data/pakistanLocations";
 import { PHONE, categories, readUploadFile } from "../lib";
 import { useStore } from "../store";
 
 export default function RfqPage() {
+  const { user, postRfq, notify } = useStore();
   const [errors, setErrors] = useState({});
   const [done, setDone] = useState(false);
   const [attachment, setAttachment] = useState(null);
-  const { postRfq, notify } = useStore();
   useDocumentTitle("Request for Quotation — store.pk");
 
   async function handleAttachment(event) {
@@ -31,7 +32,7 @@ export default function RfqPage() {
     if (!data.product || data.product.trim().length < 3) next.product = "Tell us what product you need";
     if (!data.category) next.category = "Choose a category";
     if (!Number.isInteger(Number(data.quantity)) || Number(data.quantity) <= 0) next.quantity = "Enter a quantity";
-    if (!data.city || data.city.trim().length < 2) next.city = "Enter a delivery city";
+    if (!data.city || data.city.trim().length < 2) next.city = "Select a delivery city";
     if (!PHONE.test(String(data.phone).trim())) next.phone = "Enter a Pakistani mobile number, e.g. 0300 1234567";
     setErrors(next);
     if (Object.keys(next).length) return;
@@ -90,10 +91,19 @@ export default function RfqPage() {
                 <Input name="quantity" type="number" min={1} placeholder="500" />
               </Field>
               <Field label="Delivery city" error={errors.city}>
-                <Input name="city" placeholder="Lahore" />
+                <select
+                  name="city"
+                  defaultValue={user?.city || ""}
+                  className="h-9 w-full rounded-md border border-input bg-transparent px-3 text-sm outline-none focus:border-primary"
+                >
+                  <option value="" disabled>Select city</option>
+                  {ALL_PAKISTAN_CITIES.map((cityName) => (
+                    <option key={cityName} value={cityName}>{cityName}</option>
+                  ))}
+                </select>
               </Field>
               <Field label="Mobile number" error={errors.phone}>
-                <Input name="phone" placeholder="0300 1234567" />
+                <Input name="phone" defaultValue={user?.phone || ""} placeholder="0300 1234567" />
               </Field>
             </div>
             <Field label="Target unit price in PKR (optional)">

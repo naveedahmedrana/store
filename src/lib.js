@@ -28,6 +28,16 @@ export const payments = [
   { id: "easypaisa", label: "Easypaisa" },
 ];
 
+export const SHIPPING_OPTIONS = [
+  { id: "self_pick", label: "Self Pick (Supplier Hub)", note: "Collect directly — Rs 0", fee: 0 },
+  { id: "standard", label: "Standard Delivery (3–5 Days)", note: "Courier / B2B cargo across Pakistan", fee: 450 },
+  { id: "express", label: "Express Cargo (24–48h)", note: "Priority fast dispatch", fee: 950 },
+];
+
+export function getShippingOption(id) {
+  return SHIPPING_OPTIONS.find((item) => item.id === id) || SHIPPING_OPTIONS[1];
+}
+
 export const PHONE = /^(\+92|0)3\d{2}[- ]?\d{7}$/;
 
 export function categoryBySlug(slug) {
