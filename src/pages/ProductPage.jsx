@@ -12,18 +12,18 @@ import {
   Textarea,
   useDocumentTitle,
 } from "../components/ui";
-import { categoryBySlug, formatRs, getSupplier, priceForQty, products } from "../lib";
+import { categoryBySlug, formatRs, priceForQty } from "../lib";
 import { useStore } from "../store";
 
 export default function ProductPage() {
   const { id } = useParams();
-  const product = products.find((item) => item.id === id);
-  const supplier = product ? getSupplier(product.supplierId) : null;
+  const { user, allProducts, getSupplierById, addToCart, sendMessage, recordProductView, notify } = useStore();
+  const product = allProducts.find((item) => item.id === id);
+  const supplier = product ? getSupplierById(product.supplierId) : null;
   const category = product ? categoryBySlug(product.category) : null;
   const [qty, setQty] = useState(product?.moq ?? 1);
   const [open, setOpen] = useState(false);
   const [body, setBody] = useState("");
-  const { user, addToCart, sendMessage, recordProductView, notify } = useStore();
   const navigate = useNavigate();
   const viewedIdRef = useRef(null);
   useDocumentTitle(product ? `${product.title} — store.pk` : "Product not found — store.pk");
@@ -49,8 +49,8 @@ export default function ProductPage() {
 
   const unitPrice = priceForQty(product, qty);
   const belowMoq = qty < product.moq;
-  const related = products.filter((item) => item.category === product.category && item.id !== product.id).slice(0, 4);
-  const also = related.length ? related : products.filter((item) => item.id !== product.id).slice(0, 4);
+  const related = allProducts.filter((item) => item.category === product.category && item.id !== product.id).slice(0, 4);
+  const also = related.length ? related : allProducts.filter((item) => item.id !== product.id).slice(0, 4);
 
   function requireUser() {
     if (user) return false;
@@ -61,7 +61,11 @@ export default function ProductPage() {
 
   function add(goToCart) {
     if (requireUser() || belowMoq) return;
-    addToCart(product.id, qty);
+    const result = addToCart(product.id, qty);
+    if (result && !result.ok) {
+      notify("Please sign in first", result.error);
+      return;
+    }
     if (goToCart) navigate("/cart");
     else notify("Added to cart", `${qty} ${product.unit}s`);
   }

@@ -2,12 +2,13 @@ import { Link } from "react-router-dom";
 import { ArrowRight, BadgeCheck, ChevronRight, FileText, Headphones, ShieldCheck, Truck } from "lucide-react";
 import ProductCard from "../components/ProductCard";
 import { Button, CategoryIcon, useDocumentTitle } from "../components/ui";
-import { categories, hubs, products, suppliers } from "../lib";
+import { categories, hubs } from "../lib";
 import { useStore } from "../store";
 
 export default function Home() {
   useDocumentTitle("store.pk — Wholesale from Pakistan's Manufacturers");
-  const verified = suppliers.filter((supplier) => supplier.verified).slice(0, 4);
+  const { allProducts, allSuppliers } = useStore();
+  const verified = allSuppliers.filter((supplier) => supplier.verified).slice(0, 4);
 
   return (
     <div className="container-page space-y-14 pt-6">
@@ -98,7 +99,7 @@ export default function Home() {
       <section className="space-y-5">
         <SectionTitle title="Top deals from Pakistani suppliers" link="/products" />
         <div className="grid grid-cols-2 gap-4 md:grid-cols-3 lg:grid-cols-5">
-          {products.slice(0, 10).map((product) => (
+          {allProducts.slice(0, 10).map((product) => (
             <ProductCard key={product.id} product={product} />
           ))}
         </div>

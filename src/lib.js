@@ -88,6 +88,45 @@ export function quoteCart(lines, catalogProducts) {
   return { ok: true, lines: priced, total: priced.reduce((sum, line) => sum + line.lineTotal, 0) };
 }
 
-export function productsForSupplier(supplierId) {
-  return products.filter((product) => product.supplierId === supplierId);
+export function productsForSupplier(supplierId, list = products) {
+  return list.filter((product) => product.supplierId === supplierId);
+}
+
+export function readUploadFile(file, maxWidth = 900) {
+  return new Promise((resolve, reject) => {
+    if (!file) {
+      reject(new Error("No file selected"));
+      return;
+    }
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error("Could not read file"));
+    reader.onload = () => {
+      const result = String(reader.result || "");
+      if (!file.type.startsWith("image/") || file.type === "image/svg+xml") {
+        resolve({ name: file.name, type: file.type, dataUrl: result });
+        return;
+      }
+      const img = new Image();
+      img.onerror = () => resolve({ name: file.name, type: file.type, dataUrl: result });
+      img.onload = () => {
+        const scale = img.width > maxWidth ? maxWidth / img.width : 1;
+        const canvas = document.createElement("canvas");
+        canvas.width = Math.max(1, Math.round(img.width * scale));
+        canvas.height = Math.max(1, Math.round(img.height * scale));
+        const ctx = canvas.getContext("2d");
+        if (!ctx) {
+          resolve({ name: file.name, type: file.type, dataUrl: result });
+          return;
+        }
+        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+        resolve({
+          name: file.name,
+          type: "image/jpeg",
+          dataUrl: canvas.toDataURL("image/jpeg", 0.72),
+        });
+      };
+      img.src = result;
+    };
+    reader.readAsDataURL(file);
+  });
 }

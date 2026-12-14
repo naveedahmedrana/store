@@ -2,12 +2,12 @@ import { useState } from "react";
 import { Link, Navigate, useNavigate } from "react-router-dom";
 import { Minus, Plus, ShoppingCart, Trash2 } from "lucide-react";
 import { Button, Field, Input, Label, RadioGroup, RadioItem, useDocumentTitle } from "../components/ui";
-import { PHONE, formatRs, getSupplier, payments, priceForQty, products, quoteCart } from "../lib";
+import { PHONE, formatRs, payments, priceForQty, quoteCart } from "../lib";
 import { useStore } from "../store";
 
 export default function CartPage() {
-  const { cart, user, setQty, removeFromCart, placeOrder, notify } = useStore();
-  const quote = quoteCart(cart, products);
+  const { cart, user, allProducts, getSupplierById, setQty, removeFromCart, placeOrder, notify } = useStore();
+  const quote = quoteCart(cart, allProducts);
   const [errors, setErrors] = useState({});
   const [payment, setPayment] = useState("cod");
   const [placing, setPlacing] = useState(false);
@@ -17,7 +17,7 @@ export default function CartPage() {
   if (!user) return <Navigate to="/auth?redirect=%2Fcart" replace />;
 
   const total = cart.reduce((sum, line) => {
-    const product = products.find((item) => item.id === line.productId);
+    const product = allProducts.find((item) => item.id === line.productId);
     return product ? sum + priceForQty(product, line.quantity) * line.quantity : sum;
   }, 0);
 
@@ -52,10 +52,17 @@ export default function CartPage() {
       <div className="container-page flex flex-col items-center gap-3 py-24 text-center">
         <ShoppingCart className="size-12 text-muted-foreground" />
         <h1 className="text-2xl font-bold">Your cart is empty</h1>
-        <p className="text-sm text-muted-foreground">Browse products from Pakistani suppliers and add them here.</p>
-        <Button asChild variant="cta" className="mt-2">
-          <Link to="/products">Browse products</Link>
-        </Button>
+        <p className="max-w-sm text-sm text-muted-foreground">
+          Browse products to add items here. Already placed an order? Check your orders list.
+        </p>
+        <div className="mt-2 flex flex-wrap justify-center gap-3">
+          <Button asChild variant="cta">
+            <Link to="/products">Browse products</Link>
+          </Button>
+          <Button asChild variant="outline-primary">
+            <Link to="/orders">My orders</Link>
+          </Button>
+        </div>
       </div>
     );
   }
@@ -65,9 +72,9 @@ export default function CartPage() {
       <section className="space-y-4">
         <h1 className="text-3xl font-bold">Your cart</h1>
         {cart.map((line) => {
-          const product = products.find((item) => item.id === line.productId);
+          const product = allProducts.find((item) => item.id === line.productId);
           if (!product) return null;
-          const supplier = getSupplier(product.supplierId);
+          const supplier = getSupplierById(product.supplierId);
           const unit = priceForQty(product, line.quantity);
           const low = line.quantity < product.moq;
           return (
@@ -143,9 +150,12 @@ export default function CartPage() {
       </section>
 
       <aside className="h-fit space-y-5 rounded-2xl border bg-card p-6 shadow-card">
-        <div className="flex items-baseline justify-between">
-          <h2 className="text-lg font-bold">Order total</h2>
-          <p className="font-display text-2xl font-extrabold">{formatRs(total)}</p>
+        <div className="space-y-1">
+          <div className="flex items-baseline justify-between">
+            <h2 className="text-lg font-bold">Order total</h2>
+            <p className="font-display text-2xl font-extrabold">{formatRs(total)}</p>
+          </div>
+          <p className="text-xs text-muted-foreground">Ordering as {user.email}</p>
         </div>
         <form onSubmit={submit} className="space-y-4" noValidate>
           <Field label="Full name" error={errors.name}>

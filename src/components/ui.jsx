@@ -210,7 +210,7 @@ export function RadioItem({ checked, onSelect, children }) {
 }
 
 /* ---------- Dialog (same overlay / content as the original modal) ---------- */
-export function Dialog({ open, onClose, children }) {
+export function Dialog({ open, onClose, className, children }) {
   useEffect(() => {
     if (!open) return undefined;
     const onKey = (event) => event.key === "Escape" && onClose();
@@ -225,7 +225,10 @@ export function Dialog({ open, onClose, children }) {
       <div
         role="dialog"
         aria-modal="true"
-        className="fixed left-[50%] top-[50%] z-50 grid w-full max-w-lg translate-x-[-50%] translate-y-[-50%] gap-4 border bg-background p-6 shadow-lg duration-200 sm:rounded-lg"
+        className={cn(
+          "fixed left-[50%] top-[50%] z-50 grid w-full max-w-lg translate-x-[-50%] translate-y-[-50%] gap-4 border bg-background p-6 shadow-lg duration-200 sm:rounded-lg",
+          className
+        )}
       >
         {children}
         <button

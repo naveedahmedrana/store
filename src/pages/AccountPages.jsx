@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Link, Navigate, useSearchParams } from "react-router-dom";
 import { BadgeCheck, CircleCheck, MessageSquare, Package, Send } from "lucide-react";
 import { Button, Textarea, useDocumentTitle } from "../components/ui";
-import { formatRs, getSupplier, payments, products } from "../lib";
+import { formatRs, payments } from "../lib";
 import { useStore } from "../store";
 
 const statusClass = {
@@ -28,7 +28,10 @@ export function OrdersPage() {
 
   return (
     <div className="container-page space-y-6 pt-8">
-      <h1 className="text-3xl font-bold">My orders</h1>
+      <div>
+        <h1 className="text-3xl font-bold">My orders</h1>
+        <p className="mt-1 text-sm text-muted-foreground">Signed in as {user.email}</p>
+      </div>
       {placed && (
         <div className="flex items-center gap-3 rounded-xl border border-primary bg-primary-soft p-4 text-sm">
           <CircleCheck className="size-5 shrink-0 text-primary" />
@@ -57,7 +60,9 @@ export function OrdersPage() {
               <ul className="divide-y">
                 {order.items.map((item) => (
                   <li key={item.productId} className="flex items-center justify-between gap-4 px-5 py-3 text-sm">
-                    <span className="min-w-0 truncate">{item.title}</span>
+                    <Link to={`/product/${item.productId}`} className="min-w-0 truncate hover:text-primary hover:underline">
+                      {item.title}
+                    </Link>
                     <span className="shrink-0 text-muted-foreground">{item.quantity} {item.unit}s × {formatRs(item.unitPrice)}</span>
                   </li>
                 ))}
@@ -74,7 +79,7 @@ export function OrdersPage() {
 }
 
 export function MessagesPage() {
-  const { user, messages, sendMessage, notify } = useStore();
+  const { user, messages, allProducts, getSupplierById, sendMessage, notify } = useStore();
   const [params] = useSearchParams();
   const supplierParam = params.get("supplier") || undefined;
   const [draft, setDraft] = useState("");
@@ -89,7 +94,7 @@ export function MessagesPage() {
   const newestFirst = [...mine].reverse();
   const supplierIds = Array.from(new Set(newestFirst.map((message) => message.supplierId)));
   const activeId = supplierParam ?? supplierIds[0];
-  const active = activeId ? getSupplier(activeId) : undefined;
+  const active = activeId ? getSupplierById(activeId) : undefined;
   const thread = mine.filter((message) => message.supplierId === activeId);
 
   function send(event) {
@@ -126,7 +131,7 @@ export function MessagesPage() {
       <div className="grid min-h-[520px] overflow-hidden rounded-2xl border bg-card shadow-card md:grid-cols-[280px_1fr]">
         <aside className="border-b md:border-b-0 md:border-r">
           {listIds.map((id) => {
-            const supplier = getSupplier(id);
+            const supplier = getSupplierById(id);
             const last = newestFirst.find((message) => message.supplierId === id);
             return (
               <Link
@@ -156,7 +161,7 @@ export function MessagesPage() {
           <div className="flex flex-1 flex-col gap-3 overflow-y-auto p-5">
             {thread.length === 0 && <p className="m-auto text-sm text-muted-foreground">Start the conversation below.</p>}
             {thread.map((message) => {
-              const product = message.productId ? products.find((item) => item.id === message.productId) : undefined;
+              const product = message.productId ? allProducts.find((item) => item.id === message.productId) : undefined;
               const mineMessage = message.sender === "buyer";
               return (
                 <div

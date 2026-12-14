@@ -1,8 +1,8 @@
 import { useEffect, useState } from "react";
 import { Link, Navigate, useNavigate, useSearchParams } from "react-router-dom";
-import { Eye, EyeOff } from "lucide-react";
-import { Button, Input, Label, Select, useDocumentTitle } from "../components/ui";
-import { PHONE } from "../lib";
+import { Building2, CheckCircle2, Eye, EyeOff, FileUp, ShoppingBag } from "lucide-react";
+import { Button, Input, Label, useDocumentTitle } from "../components/ui";
+import { PHONE, readUploadFile } from "../lib";
 import { useStore } from "../store";
 
 function GoogleIcon() {
@@ -42,6 +42,34 @@ function PasswordInput({ id, className, ...props }) {
   );
 }
 
+function DocumentUploadBox({ id, label, hint, doc, onChange }) {
+  const isImage = doc?.dataUrl?.startsWith("data:image/");
+  return (
+    <div className="space-y-1.5">
+      <Label htmlFor={id}>{label}</Label>
+      <label
+        htmlFor={id}
+        className={`flex cursor-pointer items-center gap-3 rounded-xl border border-dashed p-3 text-sm transition-colors hover:border-primary ${
+          doc ? "border-primary bg-primary-soft" : "border-input bg-muted"
+        }`}
+      >
+        {isImage ? (
+          <img src={doc.dataUrl} alt={doc.name} className="size-12 shrink-0 rounded-lg border object-cover" />
+        ) : (
+          <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-card text-primary">
+            {doc ? <CheckCircle2 className="size-5" /> : <FileUp className="size-5" />}
+          </span>
+        )}
+        <div className="min-w-0 flex-1">
+          <p className="truncate font-medium text-foreground">{doc ? doc.name : "Choose file to upload"}</p>
+          <p className="text-xs text-muted-foreground">{doc ? "Uploaded · Click to replace" : hint}</p>
+        </div>
+        <input id={id} type="file" accept="image/*,.pdf" className="sr-only" onChange={onChange} />
+      </label>
+    </div>
+  );
+}
+
 const tabBase =
   "inline-flex items-center justify-center whitespace-nowrap rounded-md px-3 py-1 text-sm font-medium ring-offset-background cursor-pointer transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 disabled:cursor-not-allowed data-[state=active]:bg-background data-[state=active]:text-foreground data-[state=active]:shadow";
 
@@ -53,13 +81,24 @@ export default function AuthPage() {
       ? redirectParam
       : "/";
   const [tab, setTab] = useState(params.get("mode") === "signup" ? "signup" : "signin");
+  const [accountRole, setAccountRole] = useState(params.get("role") === "seller" ? "seller" : "buyer");
   const [busy, setBusy] = useState(false);
   const [forgot, setForgot] = useState(false);
   const [forgotError, setForgotError] = useState("");
-  const [gender, setGender] = useState("");
+  const [signupError, setSignupError] = useState("");
+  const [idCardDoc, setIdCardDoc] = useState(null);
+  const [visitingCardDoc, setVisitingCardDoc] = useState(null);
   const { user, signIn, signUp, hasAccount, notify } = useStore();
   const navigate = useNavigate();
   useDocumentTitle("Sign in or join — store.pk");
+
+  useEffect(() => {
+    if (params.get("mode") === "signup") setTab("signup");
+    if (params.get("role") === "seller") {
+      setTab("signup");
+      setAccountRole("seller");
+    }
+  }, [params]);
 
   if (user) return <Navigate to={redirect} replace />;
 
@@ -80,33 +119,93 @@ export default function AuthPage() {
     navigate(redirect, { replace: true });
   }
 
+  async function handleDocUpload(event, setter) {
+    const file = event.target.files?.[0];
+    if (!file) return;
+    try {
+      const uploaded = await readUploadFile(file);
+      setter(uploaded);
+      if (signupError) setSignupError("");
+    } catch {
+      notify("Upload failed", "Could not read that file. Please try another image or PDF.");
+    }
+  }
+
   function onSignUp(event) {
     event.preventDefault();
+    setSignupError("");
     const form = new FormData(event.currentTarget);
-    const email = String(form.get("email") ?? "");
+    const email = String(form.get("email") ?? "").trim();
     const password = String(form.get("password") ?? "");
-    if (password.length < 8) {
-      notify("Password must be at least 8 characters");
-      return;
-    }
-    const fullName = String(form.get("fullName") ?? "").trim();
     const phone = String(form.get("phone") ?? "").trim();
-    const city = String(form.get("city") ?? "").trim();
-    const address = String(form.get("address") ?? "").trim();
-    const problem =
-      (fullName.length < 2 && "Enter your full name") ||
-      (!PHONE.test(phone) && "Enter a Pakistani mobile number, e.g. 0300 1234567") ||
-      (!gender && "Invalid input") ||
-      (city.length < 2 && "Enter your city") ||
-      (address.length < 5 && "Enter your address");
-    if (problem) {
-      notify(problem);
+
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      const msg = "Enter a valid email address.";
+      setSignupError(msg);
+      notify("Invalid email", msg);
       return;
     }
+    if (!PHONE.test(phone)) {
+      const msg = "Enter a Pakistani mobile number, e.g. 0300 1234567";
+      setSignupError(msg);
+      notify("Invalid mobile number", msg);
+      return;
+    }
+    if (password.length < 8) {
+      const msg = "Password must be at least 8 characters.";
+      setSignupError(msg);
+      notify(msg);
+      return;
+    }
+
+    if (accountRole === "seller") {
+      const companyName = String(form.get("companyName") ?? "").trim();
+      const city = String(form.get("city") ?? "").trim();
+      if (companyName.length < 2) {
+        const msg = "Enter your company name.";
+        setSignupError(msg);
+        notify(msg);
+        return;
+      }
+      if (!idCardDoc) {
+        const msg = "Please upload your ID card (CNIC) to create a seller account.";
+        setSignupError(msg);
+        notify("ID card required", msg);
+        return;
+      }
+      if (!visitingCardDoc) {
+        const msg = "Please upload your company visiting card to create a seller account.";
+        setSignupError(msg);
+        notify("Visiting card required", msg);
+        return;
+      }
+
+      setBusy(true);
+      const result = signUp({
+        role: "seller",
+        companyName,
+        city,
+        email,
+        password,
+        phone,
+        idCardDoc,
+        visitingCardDoc,
+      });
+      setBusy(false);
+      if (!result.ok) {
+        setSignupError(result.error);
+        notify("Couldn't create seller account", result.error);
+        return;
+      }
+      navigate(redirect !== "/" ? redirect : "/sell", { replace: true });
+      return;
+    }
+
     setBusy(true);
-    const result = signUp({ fullName, email: email.trim(), password, phone, gender, city, address });
+    const result = signUp({ role: "buyer", email, password, phone });
     setBusy(false);
     if (!result.ok) {
+      setSignupError(result.error);
       notify("Couldn't create account", result.error);
       return;
     }
@@ -133,7 +232,7 @@ export default function AuthPage() {
 
   return (
     <div className="container-page flex justify-center py-12">
-      <div className="w-full max-w-md rounded-2xl border bg-card p-8 shadow-card">
+      <div className="w-full max-w-lg rounded-2xl border bg-card p-8 shadow-card">
         {forgot ? (
           <form onSubmit={onForgot} className="space-y-4">
             <h1 className="text-2xl font-bold">Reset password</h1>
@@ -182,7 +281,7 @@ export default function AuthPage() {
           <div className="space-y-6">
             <div className="text-center">
               <h1 className="text-2xl font-bold">Welcome to store.pk</h1>
-              <p className="mt-1 text-sm text-muted-foreground">Order wholesale and talk to suppliers across Pakistan.</p>
+              <p className="mt-1 text-sm text-muted-foreground">Order wholesale or sell directly across Pakistan.</p>
             </div>
             <div className="space-y-2.5">
               <button
@@ -243,42 +342,122 @@ export default function AuthPage() {
                   </button>
                 </form>
               ) : (
-                <form onSubmit={onSignUp} className="mt-2 space-y-4 pt-4">
-                  <Row htmlFor="up-name" label="Full name">
-                    <Input id="up-name" name="fullName" autoComplete="name" placeholder="e.g. Naveed Ahmed" required />
-                  </Row>
-                  <div className="grid grid-cols-2 gap-3">
-                    <Row htmlFor="up-phone" label="Mobile number">
-                      <Input id="up-phone" name="phone" type="tel" autoComplete="tel" placeholder="0300 1234567" required />
-                    </Row>
-                    <div className="space-y-1.5">
-                      <Label>Gender</Label>
-                      <Select
-                        value={gender}
-                        onValueChange={setGender}
-                        placeholder="Select"
-                        options={[
-                          { value: "male", label: "Male" },
-                          { value: "female", label: "Female" },
-                          { value: "other", label: "Other" },
-                        ]}
-                      />
+                <form onSubmit={onSignUp} className="mt-2 space-y-4 pt-4" noValidate>
+                  <div className="space-y-1.5">
+                    <Label>Account type</Label>
+                    <div className="grid grid-cols-2 gap-2.5">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setAccountRole("buyer");
+                          setSignupError("");
+                        }}
+                        className={`flex cursor-pointer flex-col items-start gap-1 rounded-xl border p-3 text-left transition-colors ${
+                          accountRole === "buyer" ? "border-primary bg-primary-soft" : "bg-card hover:bg-muted"
+                        }`}
+                      >
+                        <span className="flex items-center gap-1.5 text-sm font-semibold text-foreground">
+                          <ShoppingBag className="size-4 text-primary" /> Normal / Buyer
+                        </span>
+                        <span className="text-xs text-muted-foreground">Email, mobile & password only</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setAccountRole("seller");
+                          setSignupError("");
+                        }}
+                        className={`flex cursor-pointer flex-col items-start gap-1 rounded-xl border p-3 text-left transition-colors ${
+                          accountRole === "seller" ? "border-primary bg-primary-soft" : "bg-card hover:bg-muted"
+                        }`}
+                      >
+                        <span className="flex items-center gap-1.5 text-sm font-semibold text-foreground">
+                          <Building2 className="size-4 text-cta" /> Wholesaler / Seller
+                        </span>
+                        <span className="text-xs text-muted-foreground">Company, CNIC & visiting card</span>
+                      </button>
                     </div>
                   </div>
-                  <Row htmlFor="up-city" label="City">
-                    <Input id="up-city" name="city" autoComplete="address-level2" placeholder="e.g. Lahore" required />
-                  </Row>
-                  <Row htmlFor="up-address" label="Address">
-                    <Input id="up-address" name="address" autoComplete="street-address" placeholder="Street, area" required />
-                  </Row>
+
+                  {signupError && (
+                    <div className="rounded-lg border border-destructive/50 bg-muted p-3 text-sm text-destructive">
+                      {signupError}
+                    </div>
+                  )}
+
+                  {accountRole === "seller" && (
+                    <div className="grid gap-3 sm:grid-cols-2">
+                      <Row htmlFor="up-company" label="Company name">
+                        <Input
+                          id="up-company"
+                          name="companyName"
+                          placeholder="e.g. Al-Noor Textiles"
+                          onChange={() => signupError && setSignupError("")}
+                          required
+                        />
+                      </Row>
+                      <Row htmlFor="up-city" label="City (optional)">
+                        <Input id="up-city" name="city" placeholder="e.g. Faisalabad" />
+                      </Row>
+                    </div>
+                  )}
+
                   <Row htmlFor="up-email" label="Email">
-                    <Input id="up-email" name="email" type="email" autoComplete="email" required />
+                    <Input
+                      id="up-email"
+                      name="email"
+                      type="email"
+                      autoComplete="email"
+                      placeholder="you@example.com"
+                      onChange={() => signupError && setSignupError("")}
+                      required
+                    />
                   </Row>
+
+                  <Row htmlFor="up-phone" label="Mobile number">
+                    <Input
+                      id="up-phone"
+                      name="phone"
+                      type="tel"
+                      autoComplete="tel"
+                      placeholder="0300 1234567"
+                      onChange={() => signupError && setSignupError("")}
+                      required
+                    />
+                  </Row>
+
                   <Row htmlFor="up-password" label="Password (min. 8 characters)">
-                    <PasswordInput id="up-password" name="password" autoComplete="new-password" minLength={8} required />
+                    <PasswordInput
+                      id="up-password"
+                      name="password"
+                      autoComplete="new-password"
+                      minLength={8}
+                      onChange={() => signupError && setSignupError("")}
+                      required
+                    />
                   </Row>
+
+                  {accountRole === "seller" && (
+                    <div className="space-y-3 pt-1">
+                      <DocumentUploadBox
+                        id="up-id-card"
+                        label="ID Card (CNIC) upload"
+                        hint="Upload front/back CNIC photo or PDF"
+                        doc={idCardDoc}
+                        onChange={(event) => handleDocUpload(event, setIdCardDoc)}
+                      />
+                      <DocumentUploadBox
+                        id="up-visiting-card"
+                        label="Company / Visiting Card upload"
+                        hint="Upload business visiting card photo or PDF"
+                        doc={visitingCardDoc}
+                        onChange={(event) => handleDocUpload(event, setVisitingCardDoc)}
+                      />
+                    </div>
+                  )}
+
                   <Button type="submit" variant="cta" className="h-11 w-full" disabled={busy}>
-                    Create free account
+                    {accountRole === "seller" ? "Create Wholesaler / Seller Account" : "Create Buyer Account"}
                   </Button>
                 </form>
               )}

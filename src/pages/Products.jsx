@@ -2,13 +2,15 @@ import { Link, useSearchParams } from "react-router-dom";
 import { SearchX } from "lucide-react";
 import ProductCard from "../components/ProductCard";
 import { CategoryIcon, useDocumentTitle } from "../components/ui";
-import { categories, categoryBySlug, filterProducts, products, suppliers } from "../lib";
+import { categories, categoryBySlug, filterProducts } from "../lib";
+import { useStore } from "../store";
 
 export default function Products() {
   const [params] = useSearchParams();
+  const { allProducts, allSuppliers } = useStore();
   const category = params.get("category") || "";
   const q = params.get("q") || "";
-  const results = filterProducts(products, suppliers, { category, q });
+  const results = filterProducts(allProducts, allSuppliers, { category, q });
   const active = category ? categoryBySlug(category) : null;
   const title = q ? `Results for “${q}”` : active?.name ?? "All products";
   useDocumentTitle(`${title} — store.pk`);

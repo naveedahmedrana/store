@@ -6,6 +6,7 @@ import {
   LayoutGrid,
   LogOut,
   MessageSquare,
+  PackagePlus,
   Search,
   ShieldCheck,
   ShoppingCart,
@@ -42,6 +43,13 @@ function AccountMenu({ user, onSignOut }) {
   const item =
     "relative flex cursor-default select-none items-center gap-2 rounded-sm px-2 py-1.5 text-sm outline-none transition-colors hover:bg-accent hover:text-accent-foreground [&>svg]:size-4 [&>svg]:shrink-0";
 
+  const roleLabel =
+    user.role === "superadmin"
+      ? "Superadmin"
+      : user.role === "seller"
+        ? "Wholesaler / Seller"
+        : "Buyer";
+
   return (
     <div className="relative" ref={ref}>
       <button
@@ -57,17 +65,31 @@ function AccountMenu({ user, onSignOut }) {
       {open && (
         <div className="absolute right-0 top-full z-50 mt-1 w-56 min-w-[8rem] overflow-hidden rounded-md border bg-popover p-1 text-popover-foreground shadow-md">
           <div className="px-2 py-1.5">
-            <div className="truncate text-sm font-normal text-muted-foreground">{user.email}</div>
-            {user.role === "superadmin" && (
-              <span className="mt-1 inline-block rounded-full bg-cta-soft px-2 py-0.5 text-[10px] font-semibold uppercase text-cta">
-                Superadmin
-              </span>
+            {user.companyName && (
+              <div className="truncate text-xs font-semibold text-foreground">{user.companyName}</div>
             )}
+            <div className="truncate text-sm font-normal text-muted-foreground">{user.email}</div>
+            <span
+              className={`mt-1 inline-block rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase ${
+                user.role === "superadmin"
+                  ? "bg-cta-soft text-cta"
+                  : user.role === "seller"
+                    ? "bg-primary-soft text-primary"
+                    : "bg-muted text-muted-foreground"
+              }`}
+            >
+              {roleLabel}
+            </span>
           </div>
           <div className="-mx-1 my-1 h-px bg-muted" />
           {user.role === "superadmin" && (
             <Link to="/admin" className={item}>
               <ShieldCheck /> Superadmin panel
+            </Link>
+          )}
+          {(user.role === "seller" || user.role === "superadmin") && (
+            <Link to="/sell" className={item}>
+              <PackagePlus /> List / Manage products
             </Link>
           )}
           <Link to="/orders" className={item}>
@@ -192,7 +214,7 @@ export default function Layout({ children }) {
               <ShieldCheck className="size-4 text-primary" /> Trade Assurance
             </Link>
             <Link to="/sell" className="hidden text-muted-foreground hover:text-primary lg:block">
-              Sell on store.pk
+              {user?.role === "seller" ? "Seller products" : "Sell on store.pk"}
             </Link>
             <Link to="/rfq" className="text-cta hover:underline">
               Request for Quotation
