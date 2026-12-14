@@ -177,6 +177,11 @@ function WelcomeCard() {
             <Link to="/messages">Messages</Link>
           </Button>
         </div>
+        {user.role === "buyer" && (
+          <Button asChild size="sm" variant="cta" className="mt-2 w-full">
+            <Link to="/sell">Become a Seller</Link>
+          </Button>
+        )}
       </div>
     );
   }

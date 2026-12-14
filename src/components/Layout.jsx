@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import {
+  Building2,
   FileText,
   Globe,
   LayoutGrid,
@@ -47,7 +48,7 @@ function AccountMenu({ user, onSignOut }) {
     user.role === "superadmin"
       ? "Superadmin"
       : user.role === "seller"
-        ? "Wholesaler / Seller"
+        ? "Seller Account"
         : "Buyer";
 
   return (
@@ -88,8 +89,21 @@ function AccountMenu({ user, onSignOut }) {
             </Link>
           )}
           {(user.role === "seller" || user.role === "superadmin") && (
+            <>
+              <Link to="/sell?tab=orders" className={item}>
+                <FileText /> Seller Orders (24–48h)
+              </Link>
+              <Link to="/sell?tab=quotes" className={item}>
+                <MessageSquare /> Quote Requests (24–48h)
+              </Link>
+              <Link to="/sell?tab=products" className={item}>
+                <PackagePlus /> List / Manage products
+              </Link>
+            </>
+          )}
+          {user.role === "buyer" && (
             <Link to="/sell" className={item}>
-              <PackagePlus /> List / Manage products
+              <Building2 /> Become a Seller
             </Link>
           )}
           <Link to="/orders" className={item}>
@@ -214,7 +228,7 @@ export default function Layout({ children }) {
               <ShieldCheck className="size-4 text-primary" /> Trade Assurance
             </Link>
             <Link to="/sell" className="hidden text-muted-foreground hover:text-primary lg:block">
-              {user?.role === "seller" ? "Seller products" : "Sell on store.pk"}
+              {user?.role === "seller" ? "Seller products" : user?.role === "buyer" ? "Become a Seller" : "Sell on store.pk"}
             </Link>
             <Link to="/rfq" className="text-cta hover:underline">
               Request for Quotation

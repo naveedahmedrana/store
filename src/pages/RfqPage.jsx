@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Link } from "react-router-dom";
 import { CircleCheck, Users, Zap, FileText } from "lucide-react";
 import { Button, Field, Input, Textarea, useDocumentTitle } from "../components/ui";
 import { PHONE, categories } from "../lib";
@@ -23,30 +24,35 @@ export default function RfqPage() {
     if (Object.keys(next).length) return;
     postRfq(data);
     setDone(true);
-    notify("Request posted", "Suppliers will send quotes within 24 hours.");
+    notify("Request posted", "Sellers will send quotes within 24 to 48 hours max.");
   }
 
   return (
     <div className="container-page grid gap-10 pt-10 lg:grid-cols-[1fr_1.2fr]">
       <section className="space-y-6">
-        <span className="w-fit rounded-full bg-cta-soft px-3 py-1 text-xs font-semibold text-cta">Request for Quotation</span>
+        <span className="w-fit rounded-full bg-cta-soft px-3 py-1 text-xs font-semibold text-cta">24–48h Quote Guarantee</span>
         <h1 className="text-4xl font-extrabold leading-tight">One request. Multiple quotes from Pakistan's suppliers.</h1>
-        <p className="text-muted-foreground">Describe what you want to buy and verified manufacturers will compete for your order.</p>
+        <p className="text-muted-foreground">Describe what you want to buy and verified sellers respond with quotes within 24 to 48 hours max.</p>
         <ul className="space-y-4">
-          <Step icon={FileText} title="Describe your need" text="Product, quantity and delivery city." />
-          <Step icon={Users} title="Suppliers respond" text="Matched suppliers send their best price." />
-          <Step icon={Zap} title="Compare & order" text="Pick the best quote and start your order." />
+          <Step icon={FileText} title="Describe your need" text="Product, quantity, target price and delivery city." />
+          <Step icon={Users} title="Sellers quote in 24–48h max" text="Verified sellers review your request and quote within 48 hours." />
+          <Step icon={Zap} title="Accept & fulfill" text="Accept the best quote in My Orders for 24–48h seller fulfillment." />
         </ul>
       </section>
       <section className="rounded-2xl border bg-card p-6 shadow-card md:p-8">
         {done ? (
           <div className="flex flex-col items-center gap-3 py-12 text-center">
             <CircleCheck className="size-12 text-primary" />
-            <h2 className="text-2xl font-bold">Your request is live</h2>
-            <p className="max-w-sm text-sm text-muted-foreground">We've shared it with matching suppliers. Expect quotes on your phone within 24 hours.</p>
-            <Button variant="outline-primary" className="mt-2" onClick={() => setDone(false)}>
-              Post another request
-            </Button>
+            <h2 className="text-2xl font-bold">Your quote request is live</h2>
+            <p className="max-w-sm text-sm text-muted-foreground">Sellers can now see your request and send quotes within 24 to 48 hours max.</p>
+            <div className="mt-2 flex flex-wrap justify-center gap-3">
+              <Button asChild variant="cta">
+                <Link to="/orders">View my quotes & orders</Link>
+              </Button>
+              <Button variant="outline-primary" onClick={() => setDone(false)}>
+                Post another request
+              </Button>
+            </div>
           </div>
         ) : (
           <form onSubmit={submit} className="space-y-5" noValidate>
@@ -76,11 +82,14 @@ export default function RfqPage() {
                 <Input name="phone" placeholder="0300 1234567" />
               </Field>
             </div>
+            <Field label="Target unit price in PKR (optional)">
+              <Input name="targetPrice" type="number" min={1} placeholder="e.g. 1500" />
+            </Field>
             <Field label="Details (optional)" error={errors.details}>
-              <Textarea name="details" rows={4} placeholder="Size, material, colours, packaging, target price…" />
+              <Textarea name="details" rows={4} placeholder="Size, material, colours, packaging, delivery timeline…" />
             </Field>
             <Button type="submit" variant="cta" size="xl" className="w-full">
-              Get quotations
+              Get quotations (24–48h)
             </Button>
           </form>
         )}

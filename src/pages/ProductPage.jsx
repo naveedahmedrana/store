@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import { BadgeCheck, ChevronRight, Clock, MapPin, MessageSquare, ShieldCheck, ShoppingCart, Star } from "lucide-react";
+import { BadgeCheck, ChevronRight, Clock, FileText, MapPin, MessageSquare, ShieldCheck, ShoppingCart, Star } from "lucide-react";
 import ProductCard from "../components/ProductCard";
 import {
   Button,
@@ -9,28 +9,39 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
+  Field,
+  Input,
   Textarea,
   useDocumentTitle,
 } from "../components/ui";
-import { categoryBySlug, formatRs, priceForQty } from "../lib";
+import { PHONE, categoryBySlug, formatRs, priceForQty } from "../lib";
 import { useStore } from "../store";
 
 export default function ProductPage() {
   const { id } = useParams();
-  const { user, allProducts, getSupplierById, addToCart, sendMessage, recordProductView, notify } = useStore();
+  const { user, allProducts, getSupplierById, addToCart, sendMessage, postRfq, recordProductView, notify } = useStore();
   const product = allProducts.find((item) => item.id === id);
   const supplier = product ? getSupplierById(product.supplierId) : null;
   const category = product ? categoryBySlug(product.category) : null;
   const [qty, setQty] = useState(product?.moq ?? 1);
+  const [activeImageIdx, setActiveImageIdx] = useState(0);
   const [open, setOpen] = useState(false);
   const [body, setBody] = useState("");
+  const [quoteOpen, setQuoteOpen] = useState(false);
+  const [quoteQty, setQuoteQty] = useState(product?.moq ?? 1);
+  const [quoteCity, setQuoteCity] = useState(user?.city || "");
+  const [quotePhone, setQuotePhone] = useState(user?.phone || "");
+  const [quoteTargetPrice, setQuoteTargetPrice] = useState("");
+  const [quoteNotes, setQuoteNotes] = useState("");
+  const [quoteError, setQuoteError] = useState("");
   const navigate = useNavigate();
   const viewedIdRef = useRef(null);
-  useDocumentTitle(product ? `${product.title} — store.pk` : "Product not found — store.pk");
+  useDocumentTitle(product ? `${product.seo?.title || product.title} — store.pk` : "Product not found — store.pk");
 
   useEffect(() => {
     if (!product) return;
     setQty(product.moq);
+    setActiveImageIdx(0);
     if (viewedIdRef.current === product.id) return;
     viewedIdRef.current = product.id;
     recordProductView(product.id);
@@ -82,6 +93,53 @@ export default function ProductPage() {
     notify("Message sent", `${supplier.name} usually replies within 24 hours.`);
   }
 
+  function openQuoteModal() {
+    if (requireUser()) return;
+    setQuoteQty(Math.max(product.moq, qty || product.moq));
+    setQuoteCity(user?.city || "");
+    setQuotePhone(user?.phone || "");
+    setQuoteTargetPrice("");
+    setQuoteNotes("");
+    setQuoteError("");
+    setQuoteOpen(true);
+  }
+
+  function submitQuoteRequest(event) {
+    event.preventDefault();
+    setQuoteError("");
+    const parsedQty = Math.floor(Number(quoteQty) || 0);
+    if (parsedQty < 1) {
+      setQuoteError("Enter a valid quantity.");
+      return;
+    }
+    if (quoteCity.trim().length < 2) {
+      setQuoteError("Enter your delivery city.");
+      return;
+    }
+    if (!PHONE.test(quotePhone.trim())) {
+      setQuoteError("Enter a Pakistani mobile number, e.g. 0300 1234567.");
+      return;
+    }
+    postRfq({
+      product: product.title,
+      productId: product.id,
+      supplierId: product.supplierId,
+      sellerUserId: product.ownerUserId || supplier?.ownerUserId || null,
+      category: product.category,
+      quantity: String(parsedQty),
+      targetPrice: quoteTargetPrice.trim(),
+      city: quoteCity.trim(),
+      phone: quotePhone.trim(),
+      details: quoteNotes.trim(),
+    });
+    setQuoteOpen(false);
+    notify("Quote request sent", `${supplier?.name || "Seller"} has 24–48 hours max to quote and fulfill.`);
+  }
+
+  const gallery = Array.isArray(product.images) && product.images.length > 0 ? product.images : [product.image];
+  const mainImage = gallery[activeImageIdx] || product.image;
+  const hasDiscount = Boolean(product.regularPrice && product.salePrice && product.salePrice < product.regularPrice);
+
   return (
     <div className="container-page space-y-12 pt-6">
       <nav className="flex items-center gap-1 text-xs text-muted-foreground">
@@ -97,8 +155,26 @@ export default function ProductPage() {
       </nav>
 
       <section className="grid gap-8 lg:grid-cols-[1fr_1fr_300px]">
-        <div className="overflow-hidden rounded-xl border bg-card">
-          <img src={product.image} alt={product.title} width="816" height="816" className="aspect-square size-full object-cover" />
+        <div className="space-y-3">
+          <div className="overflow-hidden rounded-xl border bg-card">
+            <img src={mainImage} alt={product.title} width="816" height="816" className="aspect-square size-full object-cover" />
+          </div>
+          {gallery.length > 1 && (
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+              {gallery.map((src, idx) => (
+                <button
+                  key={`${src.slice(0, 32)}-${idx}`}
+                  type="button"
+                  onClick={() => setActiveImageIdx(idx)}
+                  className={`cursor-pointer overflow-hidden rounded-lg border-2 bg-card ${
+                    idx === activeImageIdx ? "border-primary" : "border-transparent opacity-60 hover:opacity-100"
+                  }`}
+                >
+                  <img src={src} alt={`${product.title} view ${idx + 1}`} className="aspect-square size-full object-cover" />
+                </button>
+              ))}
+            </div>
+          )}
         </div>
         <div className="space-y-6">
           <div className="space-y-2">
@@ -106,6 +182,15 @@ export default function ProductPage() {
             <p className="text-sm text-muted-foreground">
               {product.sold.toLocaleString("en-PK")} {product.unit}s sold · Ships in {product.leadTimeDays} days
             </p>
+            {hasDiscount && (
+              <div className="flex flex-wrap items-center gap-2 text-sm">
+                <span className="rounded-full bg-cta px-2.5 py-0.5 text-xs font-semibold text-cta-foreground">
+                  Sale Price
+                </span>
+                <span className="font-display font-bold text-foreground">{formatRs(product.salePrice)}</span>
+                <del className="text-muted-foreground">{formatRs(product.regularPrice)}</del>
+              </div>
+            )}
           </div>
           <div className="grid grid-cols-3 gap-2 rounded-xl bg-cta-soft p-4">
             {product.tiers.map((tier, index) => {
@@ -145,6 +230,9 @@ export default function ProductPage() {
             <Button variant="outline-primary" size="xl" disabled={belowMoq} onClick={() => add(false)}>
               <ShoppingCart /> Add to cart
             </Button>
+            <Button variant="outline" size="xl" onClick={openQuoteModal}>
+              <FileText /> Request Quote (24–48h)
+            </Button>
             <Button
               variant="ghost"
               size="xl"
@@ -172,6 +260,15 @@ export default function ProductPage() {
                 </div>
               ))}
             </dl>
+            {product.seo?.tags?.length > 0 && (
+              <div className="flex flex-wrap gap-1.5 pt-1">
+                {product.seo.tags.map((tag) => (
+                  <span key={tag} className="rounded-full bg-muted px-2.5 py-0.5 text-xs text-muted-foreground">
+                    #{tag}
+                  </span>
+                ))}
+              </div>
+            )}
           </div>
         </div>
         {supplier && (
@@ -229,6 +326,74 @@ export default function ProductPage() {
           </DialogFooter>
         </Dialog>
       )}
+
+      <Dialog open={quoteOpen} onClose={() => setQuoteOpen(false)}>
+        <form onSubmit={submitQuoteRequest} className="space-y-4">
+          <DialogHeader>
+            <DialogTitle className="pr-8">Request Quote (24–48h Max SLA)</DialogTitle>
+            <DialogDescription>
+              Ask {supplier?.name || "this seller"} for a wholesale quote on <strong>{product.title}</strong>. Seller must respond within 24 to 48 hours max.
+            </DialogDescription>
+          </DialogHeader>
+          {quoteError && (
+            <p className="rounded-lg border border-destructive/50 bg-muted p-2.5 text-xs text-destructive">
+              {quoteError}
+            </p>
+          )}
+          <div className="grid gap-3 sm:grid-cols-2">
+            <Field label={`Quantity (${product.unit}s) *`}>
+              <Input
+                type="number"
+                min="1"
+                value={quoteQty}
+                onChange={(e) => setQuoteQty(e.target.value)}
+                required
+              />
+            </Field>
+            <Field label="Target Price / unit (optional PKR)">
+              <Input
+                type="number"
+                min="1"
+                value={quoteTargetPrice}
+                onChange={(e) => setQuoteTargetPrice(e.target.value)}
+                placeholder={`Current: ${unitPrice}`}
+              />
+            </Field>
+            <Field label="Delivery city *">
+              <Input
+                value={quoteCity}
+                onChange={(e) => setQuoteCity(e.target.value)}
+                placeholder="Lahore"
+                required
+              />
+            </Field>
+            <Field label="Mobile number *">
+              <Input
+                value={quotePhone}
+                onChange={(e) => setQuotePhone(e.target.value)}
+                placeholder="0300 1234567"
+                required
+              />
+            </Field>
+          </div>
+          <Field label="Quote details (optional)">
+            <Textarea
+              rows={3}
+              value={quoteNotes}
+              onChange={(e) => setQuoteNotes(e.target.value)}
+              placeholder="Packaging, customization, or delivery timeline requirements…"
+            />
+          </Field>
+          <DialogFooter>
+            <Button type="button" variant="outline" onClick={() => setQuoteOpen(false)}>
+              Cancel
+            </Button>
+            <Button type="submit" variant="cta">
+              Send Quote Request
+            </Button>
+          </DialogFooter>
+        </form>
+      </Dialog>
     </div>
   );
 }

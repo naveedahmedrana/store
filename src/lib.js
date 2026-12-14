@@ -92,7 +92,7 @@ export function productsForSupplier(supplierId, list = products) {
   return list.filter((product) => product.supplierId === supplierId);
 }
 
-export function readUploadFile(file, maxWidth = 900) {
+export function readUploadFile(file, maxWidth = 800, quality = 0.7) {
   return new Promise((resolve, reject) => {
     if (!file) {
       reject(new Error("No file selected"));
@@ -122,7 +122,7 @@ export function readUploadFile(file, maxWidth = 900) {
         resolve({
           name: file.name,
           type: "image/jpeg",
-          dataUrl: canvas.toDataURL("image/jpeg", 0.72),
+          dataUrl: canvas.toDataURL("image/jpeg", quality),
         });
       };
       img.src = result;
@@ -130,3 +130,267 @@ export function readUploadFile(file, maxWidth = 900) {
     reader.readAsDataURL(file);
   });
 }
+
+export function slugifyText(value) {
+  return String(value ?? "")
+    .toLowerCase()
+    .trim()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-|-$/g, "");
+}
+
+export function evaluateProductListing(input = {}) {
+  const title = String(input.title ?? "").trim();
+  const category = String(input.category ?? "").trim();
+  const description = String(input.description ?? "").trim();
+  const unit = String(input.unit ?? "").trim();
+  const moq = Math.floor(Number(input.moq) || 0);
+  const price = Number(input.price) || 0;
+  const salePrice = Number(input.salePrice) || 0;
+  const images = Array.isArray(input.images) ? input.images.filter(Boolean) : [];
+
+  const seoKeyword = String(input.seoKeyword ?? "").trim();
+  const seoTitle = String(input.seoTitle ?? "").trim();
+  const seoDescription = String(input.seoDescription ?? "").trim();
+  const seoTagsRaw = String(input.seoTags ?? "").trim();
+  const seoTags = seoTagsRaw
+    .split(",")
+    .map((tag) => tag.trim())
+    .filter(Boolean);
+  const seoSlug = slugifyText(input.seoSlug || title);
+
+  const kwLower = seoKeyword.toLowerCase();
+  const hasKw = kwLower.length >= 3;
+  const titleHasKw = hasKw && title.toLowerCase().includes(kwLower);
+  const descHasKw = hasKw && description.toLowerCase().includes(kwLower);
+  const seoTitleHasKw = hasKw && seoTitle.toLowerCase().includes(kwLower);
+  const seoDescHasKw = hasKw && seoDescription.toLowerCase().includes(kwLower);
+
+  let score = 0;
+
+  // 1. Product Name (max 15)
+  if (title.length >= 10) score += 10;
+  else if (title.length >= 5) score += 5;
+  if (title.length >= 20 && titleHasKw) score += 5;
+  else if (titleHasKw || title.length >= 20) score += 3;
+
+  // 2. Product Description (max 20)
+  if (description.length >= 60) score += 10;
+  else if (description.length >= 30) score += 5;
+  if (description.length >= 140) score += 5;
+  if (descHasKw) score += 5;
+
+  // 3. Images 1-8 (max 15)
+  if (images.length >= 1) score += 10;
+  if (images.length >= 2 && images.length <= 8) score += 5;
+
+  // 4. Pricing (max 5)
+  if (price > 0 && salePrice > 0 && salePrice <= price) score += 5;
+
+  // 5. Focus Keyword (max 10)
+  if (seoKeyword.length >= 3) score += 10;
+
+  // 6. SEO Meta Title (max 15)
+  if (seoTitle.length >= 25 && seoTitle.length <= 65) score += 10;
+  else if (seoTitle.length >= 15) score += 5;
+  if (seoTitleHasKw) score += 5;
+
+  // 7. SEO Meta Description (max 10)
+  if (seoDescription.length >= 70 && seoDescription.length <= 160) score += 5;
+  else if (seoDescription.length >= 40) score += 3;
+  if (seoDescHasKw) score += 5;
+
+  // 8. SEO Tags & Slug (max 10)
+  if (seoTags.length >= 3) score += 10;
+  else if (seoTags.length >= 1) score += 5;
+
+  score = Math.min(100, Math.round(score));
+
+  const checks = [
+    {
+      key: "title",
+      label: "Product name",
+      requiredOk: title.length >= 5,
+      idealOk: title.length >= 20 && titleHasKw,
+      detail:
+        title.length < 5
+          ? "Missing — enter at least 5 characters"
+          : !titleHasKw && hasKw
+            ? `${title.length} chars — include focus keyword "${seoKeyword}" (+2 SEO pts)`
+            : `${title.length} chars ready`,
+    },
+    {
+      key: "category",
+      label: "Category",
+      requiredOk: Boolean(category),
+      idealOk: Boolean(category),
+      detail: category ? "Selected" : "Missing — select a product category",
+    },
+    {
+      key: "images",
+      label: "Product images (1 to 8)",
+      requiredOk: images.length >= 1 && images.length <= 8,
+      idealOk: images.length >= 2 && images.length <= 8,
+      detail:
+        images.length === 0
+          ? "Missing — upload at least 1 image (max 8)"
+          : images.length > 8
+            ? `${images.length} images — max 8 images allowed`
+            : images.length === 1
+              ? "1 / 8 uploaded — add 1+ more photo for +5 SEO pts"
+              : `${images.length} / 8 uploaded`,
+    },
+    {
+      key: "pricing",
+      label: "Regular price & Sale price",
+      requiredOk: price > 0 && salePrice > 0 && salePrice <= price,
+      idealOk: price > 0 && salePrice > 0 && salePrice <= price,
+      detail:
+        price <= 0
+          ? "Missing — enter regular price (PKR)"
+          : salePrice <= 0
+            ? "Missing — enter sale price (PKR)"
+            : salePrice > price
+              ? "Sale price must be less than or equal to regular price"
+              : `Regular Rs ${price} · Sale Rs ${salePrice}`,
+    },
+    {
+      key: "moq",
+      label: "MOQ & Unit",
+      requiredOk: moq >= 1 && unit.length >= 1,
+      idealOk: moq >= 1 && unit.length >= 1,
+      detail: moq >= 1 && unit ? `Min. order ${moq} ${unit}` : "Missing — enter valid MOQ and unit",
+    },
+    {
+      key: "description",
+      label: "Product description",
+      requiredOk: description.length >= 30,
+      idealOk: description.length >= 140 && descHasKw,
+      detail:
+        description.length < 30
+          ? `Missing — ${description.length}/30 min chars needed`
+          : description.length < 140
+            ? `${description.length} chars — write 140+ chars${hasKw && !descHasKw ? ` & include "${seoKeyword}"` : ""} for full SEO pts`
+            : hasKw && !descHasKw
+              ? `Include focus keyword "${seoKeyword}" in description (+5 SEO pts)`
+              : `${description.length} chars with focus keyword`,
+    },
+    {
+      key: "seoKeyword",
+      label: "SEO Focus Keyword",
+      requiredOk: seoKeyword.length >= 3,
+      idealOk: seoKeyword.length >= 3,
+      detail: seoKeyword.length >= 3 ? `"${seoKeyword}"` : "Missing — required (min 3 chars)",
+    },
+    {
+      key: "seoTitle",
+      label: "SEO Meta Title",
+      requiredOk: seoTitle.length >= 15,
+      idealOk: seoTitle.length >= 25 && seoTitle.length <= 65 && seoTitleHasKw,
+      detail:
+        seoTitle.length < 15
+          ? `Missing — ${seoTitle.length}/15 min chars (25–65 ideal)`
+          : seoTitle.length < 25 || seoTitle.length > 65
+            ? `${seoTitle.length} chars — keep 25–65 chars for best score`
+            : hasKw && !seoTitleHasKw
+              ? `Include "${seoKeyword}" in SEO title (+5 SEO pts)`
+              : `${seoTitle.length} chars (optimal)`,
+    },
+    {
+      key: "seoDescription",
+      label: "SEO Meta Description",
+      requiredOk: seoDescription.length >= 40,
+      idealOk: seoDescription.length >= 70 && seoDescription.length <= 160 && seoDescHasKw,
+      detail:
+        seoDescription.length < 40
+          ? `Missing — ${seoDescription.length}/40 min chars (70–160 ideal)`
+          : seoDescription.length < 70 || seoDescription.length > 160
+            ? `${seoDescription.length} chars — aim for 70–160 chars`
+            : hasKw && !seoDescHasKw
+              ? `Include "${seoKeyword}" in meta description (+5 SEO pts)`
+              : `${seoDescription.length} chars (optimal)`,
+    },
+    {
+      key: "seoTags",
+      label: "SEO Tags (comma-separated)",
+      requiredOk: seoTags.length >= 1,
+      idealOk: seoTags.length >= 3,
+      detail:
+        seoTags.length === 0
+          ? "Missing — add at least 1 search tag (3+ for full SEO pts)"
+          : seoTags.length < 3
+            ? `${seoTags.length} tag(s) — add ${3 - seoTags.length} more tag(s) for +5 SEO pts`
+            : `${seoTags.length} tags added`,
+    },
+  ];
+
+  const missingRequired = checks.filter((item) => !item.requiredOk);
+  const seoPassed = score >= 70;
+  const canPublish = missingRequired.length === 0 && seoPassed;
+
+  return {
+    score,
+    seoPassed,
+    canPublish,
+    checks,
+    missingRequired,
+    seoSlug,
+    seoTags,
+  };
+}
+
+export const QUOTE_TARGET_HOURS = 24;
+export const QUOTE_MAX_HOURS = 48;
+
+export function getSlaStatus(createdAt, deadlineAt, completedAt = null) {
+  const startMs = new Date(createdAt || Date.now()).getTime();
+  const maxMs = deadlineAt ? new Date(deadlineAt).getTime() : startMs + QUOTE_MAX_HOURS * 3600 * 1000;
+  const targetMs = startMs + QUOTE_TARGET_HOURS * 3600 * 1000;
+  const nowMs = completedAt ? new Date(completedAt).getTime() : Date.now();
+  const remainingMs = maxMs - nowMs;
+  const elapsedHours = Math.max(0, (nowMs - startMs) / (3600 * 1000));
+  const absMs = Math.abs(remainingMs);
+  const remainingHours = Math.floor(absMs / (3600 * 1000));
+  const remainingMinutes = Math.floor((absMs % (3600 * 1000)) / (60 * 1000));
+
+  if (completedAt) {
+    const onTime = nowMs <= maxMs;
+    const within24 = nowMs <= targetMs;
+    const hrs = Math.max(1, Math.round(elapsedHours));
+    return {
+      expired: !onTime,
+      within24,
+      inExtendedWindow: !within24 && onTime,
+      elapsedHours: Math.round(elapsedHours * 10) / 10,
+      label: within24
+        ? `Fulfilled in ${hrs}h (≤24h)`
+        : onTime
+          ? `Fulfilled in ${hrs}h (24–48h)`
+          : `Completed after ${hrs}h (>48h)`,
+      tone: onTime ? "primary" : "destructive",
+    };
+  }
+
+  if (remainingMs <= 0) {
+    return {
+      expired: true,
+      within24: false,
+      inExtendedWindow: false,
+      remainingMs: 0,
+      label: "Expired (48h max passed)",
+      tone: "destructive",
+    };
+  }
+
+  const within24 = nowMs <= targetMs;
+  const timeLeft = `${remainingHours}h ${remainingMinutes}m left`;
+  return {
+    expired: false,
+    within24,
+    inExtendedWindow: !within24,
+    remainingMs,
+    label: within24 ? `24–48h SLA · ${timeLeft}` : `Final 24–48h · ${timeLeft}`,
+    tone: within24 ? "primary" : "cta",
+  };
+}
+

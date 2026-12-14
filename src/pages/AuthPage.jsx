@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link, Navigate, useNavigate, useSearchParams } from "react-router-dom";
 import { Building2, CheckCircle2, Eye, EyeOff, FileUp, ShoppingBag } from "lucide-react";
+import PakistanLocationFields from "../components/PakistanLocationFields";
 import { Button, Input, Label, useDocumentTitle } from "../components/ui";
 import { PHONE, readUploadFile } from "../lib";
 import { useStore } from "../store";
@@ -71,7 +72,7 @@ function DocumentUploadBox({ id, label, hint, doc, onChange }) {
 }
 
 const tabBase =
-  "inline-flex items-center justify-center whitespace-nowrap rounded-md px-3 py-1 text-sm font-medium ring-offset-background cursor-pointer transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 disabled:cursor-not-allowed data-[state=active]:bg-background data-[state=active]:text-foreground data-[state=active]:shadow";
+  "flex h-full w-full items-center justify-center whitespace-nowrap rounded-md px-3 py-1 text-sm font-medium ring-offset-background cursor-pointer transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 disabled:cursor-not-allowed data-[state=active]:bg-background data-[state=active]:text-foreground data-[state=active]:shadow";
 
 export default function AuthPage() {
   const [params] = useSearchParams();
@@ -88,6 +89,10 @@ export default function AuthPage() {
   const [signupError, setSignupError] = useState("");
   const [idCardDoc, setIdCardDoc] = useState(null);
   const [visitingCardDoc, setVisitingCardDoc] = useState(null);
+  const [district, setDistrict] = useState("");
+  const [tehsil, setTehsil] = useState("");
+  const [city, setCity] = useState("");
+  const [address, setAddress] = useState("");
   const { user, signIn, signUp, hasAccount, notify } = useStore();
   const navigate = useNavigate();
   useDocumentTitle("Sign in or join — store.pk");
@@ -160,11 +165,36 @@ export default function AuthPage() {
 
     if (accountRole === "seller") {
       const companyName = String(form.get("companyName") ?? "").trim();
-      const city = String(form.get("city") ?? "").trim();
+      const trimmedCity = city.trim();
+      const trimmedAddress = address.trim();
       if (companyName.length < 2) {
         const msg = "Enter your company name.";
         setSignupError(msg);
         notify(msg);
+        return;
+      }
+      if (!district) {
+        const msg = "Select your district in Pakistan.";
+        setSignupError(msg);
+        notify("District required", msg);
+        return;
+      }
+      if (!tehsil) {
+        const msg = "Select your tehsil.";
+        setSignupError(msg);
+        notify("Tehsil required", msg);
+        return;
+      }
+      if (trimmedCity.length < 2) {
+        const msg = "Enter your city name.";
+        setSignupError(msg);
+        notify("City required", msg);
+        return;
+      }
+      if (trimmedAddress.length < 5) {
+        const msg = "Enter your shop, factory, or street address.";
+        setSignupError(msg);
+        notify("Address required", msg);
         return;
       }
       if (!idCardDoc) {
@@ -184,7 +214,10 @@ export default function AuthPage() {
       const result = signUp({
         role: "seller",
         companyName,
-        city,
+        district,
+        tehsil,
+        city: trimmedCity,
+        address: trimmedAddress,
         email,
         password,
         phone,
@@ -231,8 +264,8 @@ export default function AuthPage() {
   }
 
   return (
-    <div className="container-page flex justify-center py-12">
-      <div className="w-full max-w-lg rounded-2xl border bg-card p-8 shadow-card">
+    <div className="container-page flex justify-center py-8">
+      <div className="w-full max-w-lg rounded-2xl border bg-card p-6 shadow-card md:p-8">
         {forgot ? (
           <form onSubmit={onForgot} className="space-y-4">
             <h1 className="text-2xl font-bold">Reset password</h1>
@@ -297,7 +330,7 @@ export default function AuthPage() {
               <span className="h-px flex-1 bg-border" /> or with email <span className="h-px flex-1 bg-border" />
             </div>
             <div>
-              <div role="tablist" className="inline-flex h-9 items-center justify-center rounded-lg bg-muted p-1 text-muted-foreground grid w-full grid-cols-2">
+              <div role="tablist" className="grid h-10 w-full grid-cols-2 items-center rounded-lg bg-muted p-1 text-muted-foreground">
                 <button
                   type="button"
                   role="tab"
@@ -357,9 +390,9 @@ export default function AuthPage() {
                         }`}
                       >
                         <span className="flex items-center gap-1.5 text-sm font-semibold text-foreground">
-                          <ShoppingBag className="size-4 text-primary" /> Normal / Buyer
+                          <ShoppingBag className="size-4 text-primary" /> Buyer
                         </span>
-                        <span className="text-xs text-muted-foreground">Email, mobile & password only</span>
+                        <span className="text-xs text-muted-foreground">Email, mobile & password</span>
                       </button>
                       <button
                         type="button"
@@ -372,7 +405,7 @@ export default function AuthPage() {
                         }`}
                       >
                         <span className="flex items-center gap-1.5 text-sm font-semibold text-foreground">
-                          <Building2 className="size-4 text-cta" /> Wholesaler / Seller
+                          <Building2 className="size-4 text-cta" /> Seller Account
                         </span>
                         <span className="text-xs text-muted-foreground">Company, CNIC & visiting card</span>
                       </button>
@@ -386,8 +419,8 @@ export default function AuthPage() {
                   )}
 
                   {accountRole === "seller" && (
-                    <div className="grid gap-3 sm:grid-cols-2">
-                      <Row htmlFor="up-company" label="Company name">
+                    <div className="space-y-3">
+                      <Row htmlFor="up-company" label="Company name *">
                         <Input
                           id="up-company"
                           name="companyName"
@@ -396,9 +429,29 @@ export default function AuthPage() {
                           required
                         />
                       </Row>
-                      <Row htmlFor="up-city" label="City (optional)">
-                        <Input id="up-city" name="city" placeholder="e.g. Faisalabad" />
-                      </Row>
+                      <PakistanLocationFields
+                        idPrefix="up"
+                        district={district}
+                        tehsil={tehsil}
+                        city={city}
+                        address={address}
+                        onDistrictChange={(val) => {
+                          setDistrict(val);
+                          if (signupError) setSignupError("");
+                        }}
+                        onTehsilChange={(val) => {
+                          setTehsil(val);
+                          if (signupError) setSignupError("");
+                        }}
+                        onCityChange={(val) => {
+                          setCity(val);
+                          if (signupError) setSignupError("");
+                        }}
+                        onAddressChange={(val) => {
+                          setAddress(val);
+                          if (signupError) setSignupError("");
+                        }}
+                      />
                     </div>
                   )}
 
@@ -457,7 +510,7 @@ export default function AuthPage() {
                   )}
 
                   <Button type="submit" variant="cta" className="h-11 w-full" disabled={busy}>
-                    {accountRole === "seller" ? "Create Wholesaler / Seller Account" : "Create Buyer Account"}
+                    {accountRole === "seller" ? "Create Seller Account" : "Create Buyer Account"}
                   </Button>
                 </form>
               )}

@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
-import { products as catalogProducts, suppliers as catalogSuppliers } from "./lib";
+import { QUOTE_MAX_HOURS, products as catalogProducts, suppliers as catalogSuppliers, evaluateProductListing } from "./lib";
 
 const KEY = "storepk-state-v1";
 
@@ -24,16 +24,67 @@ const empty = {
   orders: [],
   messages: [],
   rfqs: [],
+  escalations: {},
   applications: [],
   customProducts: [],
   customSuppliers: [],
+  productOverrides: {},
+  deletedProductIds: [],
   productViews: {},
   productViewLogs: [],
   superadminConfigured: false,
 };
 
+function applySlaExpirations(snapshot) {
+  const nowMs = Date.now();
+  const nowIso = new Date(nowMs).toISOString();
+  let changed = false;
+
+  const nextOrders = (snapshot.orders || []).map((order) => {
+    if (order.status !== "pending") return order;
+    const deadlineMs = order.quoteDueAt
+      ? new Date(order.quoteDueAt).getTime()
+      : new Date(order.createdAt || nowIso).getTime() + QUOTE_MAX_HOURS * 3600 * 1000;
+    if (nowMs > deadlineMs) {
+      changed = true;
+      return {
+        ...order,
+        status: "cancelled",
+        missedSla: true,
+        autoCancelledAt: order.autoCancelledAt || nowIso,
+        autoCancelReason:
+          order.autoCancelReason || "Auto-cancelled: Seller did not quote or confirm within 48h max.",
+      };
+    }
+    return order;
+  });
+
+  const nextRfqs = (snapshot.rfqs || []).map((rfq) => {
+    if (rfq.status !== "open") return rfq;
+    const hasQuotes = Array.isArray(rfq.quotes) && rfq.quotes.length > 0;
+    if (hasQuotes) return rfq;
+    const deadlineMs = rfq.quoteDeadlineAt
+      ? new Date(rfq.quoteDeadlineAt).getTime()
+      : new Date(rfq.createdAt || nowIso).getTime() + QUOTE_MAX_HOURS * 3600 * 1000;
+    if (nowMs > deadlineMs) {
+      changed = true;
+      return {
+        ...rfq,
+        status: "cancelled",
+        missedSla: true,
+        autoCancelledAt: rfq.autoCancelledAt || nowIso,
+        autoCancelReason:
+          rfq.autoCancelReason || "Auto-cancelled: No seller submitted a quote within 48h max.",
+      };
+    }
+    return rfq;
+  });
+
+  return changed ? { ...snapshot, orders: nextOrders, rfqs: nextRfqs } : snapshot;
+}
+
 function initState() {
-  const merged = { ...empty, ...(load() || {}) };
+  const merged = applySlaExpirations({ ...empty, ...(load() || {}) });
   const users = Array.isArray(merged.users) ? [...merged.users] : [];
   const idx = users.findIndex((u) => u.email?.trim().toLowerCase() === SUPERADMIN_EMAIL);
 
@@ -88,6 +139,13 @@ export function StoreProvider({ children }) {
   }, [state]);
 
   useEffect(() => {
+    const timer = setInterval(() => {
+      setState((current) => applySlaExpirations(current));
+    }, 30000);
+    return () => clearInterval(timer);
+  }, []);
+
+  useEffect(() => {
     if (!toast) return undefined;
     const timer = setTimeout(() => setToast(null), 3400);
     return () => clearTimeout(timer);
@@ -135,6 +193,10 @@ export function StoreProvider({ children }) {
 
       if (role === "seller") {
         const companyName = String(account.companyName ?? "").trim();
+        const district = String(account.district ?? "").trim();
+        const tehsil = String(account.tehsil ?? "").trim();
+        const city = String(account.city ?? "").trim();
+        const address = String(account.address ?? "").trim();
         const supplierId = `seller-${userId.slice(0, 8)}`;
         const user = {
           id: userId,
@@ -145,7 +207,10 @@ export function StoreProvider({ children }) {
           email: account.email.trim(),
           password: account.password,
           phone: account.phone.trim(),
-          city: account.city?.trim() || "Pakistan",
+          district,
+          tehsil,
+          city: city || tehsil || district || "Pakistan",
+          address,
           idCardDoc: account.idCardDoc,
           visitingCardDoc: account.visitingCardDoc,
           createdAt: new Date().toISOString(),
@@ -155,6 +220,9 @@ export function StoreProvider({ children }) {
           ownerUserId: userId,
           name: companyName,
           city: user.city,
+          district,
+          tehsil,
+          address,
           verified: true,
           years: 1,
           rating: 5.0,
@@ -248,13 +316,196 @@ export function StoreProvider({ children }) {
       return { ok: true };
     }
 
+    function deleteUserAccount(userId) {
+      if (state.user?.role !== "superadmin") return { ok: false, error: "Unauthorized" };
+      if (userId === state.user.id) {
+        return { ok: false, error: "You cannot delete the currently signed-in superadmin account." };
+      }
+      const target = state.users.find((u) => u.id === userId);
+      if (!target) return { ok: false, error: "Account not found." };
+      if (target.email?.trim().toLowerCase() === SUPERADMIN_EMAIL) {
+        return { ok: false, error: "Primary superadmin account cannot be deleted." };
+      }
+      setState((current) => {
+        const removedProductIds = new Set(
+          (current.customProducts || []).filter((p) => p.ownerUserId === userId).map((p) => p.id)
+        );
+        return {
+          ...current,
+          users: (current.users || []).filter((u) => u.id !== userId),
+          cart: (current.cart || []).filter((line) => line.userId !== userId && !removedProductIds.has(line.productId)),
+          customSuppliers: (current.customSuppliers || []).filter((s) => s.ownerUserId !== userId),
+          customProducts: (current.customProducts || []).filter((p) => p.ownerUserId !== userId),
+        };
+      });
+      notify("Account deleted", `${target.companyName || target.fullName || target.email} was removed.`);
+      return { ok: true };
+    }
+
+    function upgradeToSeller({ companyName, district, tehsil, city, address, phone, idCardDoc, visitingCardDoc }) {
+      if (!state.user) return { ok: false, error: "Please sign in first." };
+      const trimmedCompany = String(companyName ?? "").trim();
+      const trimmedPhone = String(phone ?? state.user.phone ?? "").trim();
+      const trimmedDistrict = String(district ?? "").trim();
+      const trimmedTehsil = String(tehsil ?? "").trim();
+      const trimmedCity = String(city ?? state.user.city ?? "").trim();
+      const trimmedAddress = String(address ?? state.user.address ?? "").trim();
+
+      if (trimmedCompany.length < 2) return { ok: false, error: "Enter your company name." };
+      if (!trimmedPhone) return { ok: false, error: "Enter your mobile number." };
+      if (!trimmedDistrict) return { ok: false, error: "Select your district." };
+      if (!trimmedTehsil) return { ok: false, error: "Select your tehsil." };
+      if (trimmedCity.length < 2) return { ok: false, error: "Enter your city name." };
+      if (trimmedAddress.length < 5) return { ok: false, error: "Enter your full address." };
+      if (!idCardDoc) return { ok: false, error: "Please upload your ID card (CNIC)." };
+      if (!visitingCardDoc) return { ok: false, error: "Please upload your company visiting card." };
+
+      const supplierId = state.user.supplierId || `seller-${state.user.id.slice(0, 8)}`;
+
+      setState((current) => {
+        if (!current.user) return current;
+        const upgradedUser = {
+          ...current.user,
+          role: "seller",
+          supplierId,
+          companyName: trimmedCompany,
+          fullName: trimmedCompany,
+          phone: trimmedPhone,
+          district: trimmedDistrict,
+          tehsil: trimmedTehsil,
+          city: trimmedCity,
+          address: trimmedAddress,
+          idCardDoc,
+          visitingCardDoc,
+          upgradedToSellerAt: new Date().toISOString(),
+        };
+        const nextUsers = (current.users || []).map((u) => (u.id === current.user.id ? upgradedUser : u));
+        const existingSuppliers = current.customSuppliers || [];
+        const hasSupplier = existingSuppliers.some((s) => s.id === supplierId);
+        const supplierRecord = {
+          id: supplierId,
+          ownerUserId: current.user.id,
+          name: trimmedCompany,
+          city: trimmedCity,
+          district: trimmedDistrict,
+          tehsil: trimmedTehsil,
+          address: trimmedAddress,
+          verified: true,
+          years: 1,
+          rating: 5.0,
+          responseRate: 98,
+          phone: trimmedPhone,
+          email: current.user.email || "",
+        };
+        const nextSuppliers = hasSupplier
+          ? existingSuppliers.map((s) => (s.id === supplierId ? { ...s, ...supplierRecord } : s))
+          : [supplierRecord, ...existingSuppliers];
+
+        return {
+          ...current,
+          user: upgradedUser,
+          users: nextUsers,
+          customSuppliers: nextSuppliers,
+        };
+      });
+
+      notify("Seller Account activated", "You can now list your wholesale products on store.pk.");
+      return { ok: true, supplierId };
+    }
+
     function updateOrderStatus(orderId, status) {
       if (state.user?.role !== "superadmin") return { ok: false, error: "Unauthorized" };
+      const nowIso = new Date().toISOString();
       setState((current) => ({
         ...current,
-        orders: current.orders.map((order) => (order.id === orderId ? { ...order, status } : order)),
+        orders: current.orders.map((order) => {
+          if (order.id !== orderId) return order;
+          return {
+            ...order,
+            status,
+            sellerRespondedAt: order.sellerRespondedAt || (status !== "pending" ? nowIso : undefined),
+            shippedAt: status === "shipped" ? order.shippedAt || nowIso : order.shippedAt,
+            fulfilledAt: status === "delivered" ? order.fulfilledAt || nowIso : order.fulfilledAt,
+          };
+        }),
       }));
       notify("Order updated", `Status set to ${status}.`);
+      return { ok: true };
+    }
+
+    function sellerUpdateOrderStatus(orderId, status, sellerNote = "") {
+      if (!state.user || (state.user.role !== "seller" && state.user.role !== "superadmin")) {
+        return { ok: false, error: "Only seller accounts can fulfill orders." };
+      }
+      const allowed = ["pending", "confirmed", "shipped", "delivered", "cancelled"];
+      if (!allowed.includes(status)) return { ok: false, error: "Invalid order status." };
+      const targetOrder = state.orders.find((o) => o.id === orderId);
+      if (!targetOrder) return { ok: false, error: "Order not found." };
+
+      if (targetOrder.status === "cancelled" || targetOrder.missedSla) {
+        return {
+          ok: false,
+          error: "This order is cancelled and locked. Seller cannot process or fulfill a cancelled order.",
+        };
+      }
+
+      const deadlineMs = targetOrder.quoteDueAt
+        ? new Date(targetOrder.quoteDueAt).getTime()
+        : new Date(targetOrder.createdAt || Date.now()).getTime() + QUOTE_MAX_HOURS * 3600 * 1000;
+      if (targetOrder.status === "pending" && Date.now() > deadlineMs && state.user.role !== "superadmin") {
+        setState((current) => applySlaExpirations(current));
+        return {
+          ok: false,
+          error: "48-hour max window expired. Order was auto-cancelled and escalated to Superadmin.",
+        };
+      }
+
+      if (state.user.role !== "superadmin") {
+        const ownsItem = (targetOrder.items || []).some((item) => {
+          const prod = [...(state.customProducts || []), ...catalogProducts].find((p) => p.id === item.productId);
+          const sup = [...(state.customSuppliers || []), ...catalogSuppliers].find(
+            (s) => s.id === (item.supplierId || prod?.supplierId)
+          );
+          return (
+            (state.user.supplierId && item.supplierId === state.user.supplierId) ||
+            prod?.ownerUserId === state.user.id ||
+            sup?.ownerUserId === state.user.id
+          );
+        });
+        if (!ownsItem) return { ok: false, error: "You can only fulfill orders for your own products." };
+      }
+
+      const nowIso = new Date().toISOString();
+      const trimmedNote = String(sellerNote ?? "").trim();
+
+      setState((current) => ({
+        ...current,
+        orders: current.orders.map((order) => {
+          if (order.id !== orderId) return order;
+          return {
+            ...order,
+            status,
+            missedSla: status === "cancelled" ? true : order.missedSla,
+            autoCancelReason:
+              status === "cancelled"
+                ? trimmedNote || order.autoCancelReason || "Cancelled by seller before fulfillment."
+                : order.autoCancelReason,
+            sellerRespondedAt: order.sellerRespondedAt || (status !== "pending" ? nowIso : undefined),
+            shippedAt: status === "shipped" ? order.shippedAt || nowIso : order.shippedAt,
+            fulfilledAt: status === "delivered" ? order.fulfilledAt || nowIso : order.fulfilledAt,
+            sellerNote: trimmedNote || order.sellerNote || "",
+          };
+        }),
+      }));
+
+      const labelMap = {
+        confirmed: "confirmed for 24–48h fulfillment",
+        shipped: "marked as shipped",
+        delivered: "marked as fulfilled & delivered",
+        cancelled: "cancelled and reported to Superadmin",
+        pending: "set to pending",
+      };
+      notify(`Order ${targetOrder.orderNumber}`, `Order ${labelMap[status] || status}.`);
       return { ok: true };
     }
 
@@ -305,6 +556,10 @@ export function StoreProvider({ children }) {
     function placeOrder(details, quote) {
       if (!state.user) return { ok: false, error: "Please sign in first" };
       const orderNumber = `PK${Date.now().toString().slice(-8)}`;
+      const now = Date.now();
+      const createdAt = new Date(now).toISOString();
+      const fulfillmentWindowHours = Math.min(QUOTE_MAX_HOURS, Math.max(1, Number(details.fulfillmentWindowHours) || QUOTE_MAX_HOURS));
+      const quoteDueAt = new Date(now + fulfillmentWindowHours * 3600 * 1000).toISOString();
       const order = {
         id: crypto.randomUUID(),
         orderNumber,
@@ -316,13 +571,17 @@ export function StoreProvider({ children }) {
         phone: details.phone,
         name: details.name,
         paymentMethod: details.payment,
-        createdAt: new Date().toISOString(),
+        createdAt,
+        quoteDueAt,
+        fulfillmentWindowHours,
+        sourceQuoteId: details.sourceQuoteId || null,
+        rfqId: details.rfqId || null,
         items: quote.lines,
       };
       setState((current) => ({
         ...current,
         orders: [order, ...current.orders],
-        cart: current.cart.filter((line) => line.userId !== current.user?.id),
+        cart: details.sourceQuoteId ? current.cart : current.cart.filter((line) => line.userId !== current.user?.id),
         user: {
           ...current.user,
           fullName: current.user.fullName || details.name,
@@ -353,7 +612,154 @@ export function StoreProvider({ children }) {
     }
 
     function postRfq(rfq) {
-      setState((current) => ({ ...current, rfqs: [...current.rfqs, { id: crypto.randomUUID(), ...rfq, createdAt: new Date().toISOString() }] }));
+      const now = Date.now();
+      const createdAt = new Date(now).toISOString();
+      const quoteDeadlineAt = new Date(now + QUOTE_MAX_HOURS * 3600 * 1000).toISOString();
+      const id = crypto.randomUUID();
+      const entry = {
+        id,
+        ...rfq,
+        buyerUserId: state.user?.id || null,
+        buyerName: rfq.buyerName || state.user?.fullName || "Buyer",
+        buyerEmail: state.user?.email || "",
+        productId: rfq.productId || null,
+        supplierId: rfq.supplierId || null,
+        sellerUserId: rfq.sellerUserId || null,
+        targetPrice: rfq.targetPrice || "",
+        status: "open",
+        targetWindowHours: 24,
+        maxWindowHours: QUOTE_MAX_HOURS,
+        createdAt,
+        quoteDeadlineAt,
+        quotes: [],
+      };
+      setState((current) => ({ ...current, rfqs: [entry, ...(current.rfqs || [])] }));
+      return { ok: true, rfqId: id };
+    }
+
+    function submitSellerQuote(rfqId, { unitPrice, fulfillmentHours = 24, note = "" }) {
+      if (!state.user || (state.user.role !== "seller" && state.user.role !== "superadmin")) {
+        return { ok: false, error: "Only seller accounts can submit quotes." };
+      }
+      const targetRfq = (state.rfqs || []).find((r) => r.id === rfqId);
+      if (!targetRfq) return { ok: false, error: "Quote request not found." };
+
+      if (targetRfq.status === "cancelled" || targetRfq.missedSla) {
+        return {
+          ok: false,
+          error: "This quotation request is cancelled and locked. Seller can no longer submit a quote.",
+        };
+      }
+      if (targetRfq.status === "ordered") {
+        return { ok: false, error: "An order has already been placed for this quote request." };
+      }
+
+      const deadlineMs = targetRfq.quoteDeadlineAt
+        ? new Date(targetRfq.quoteDeadlineAt).getTime()
+        : new Date(targetRfq.createdAt).getTime() + QUOTE_MAX_HOURS * 3600 * 1000;
+      if (Date.now() > deadlineMs) {
+        setState((current) => applySlaExpirations(current));
+        return {
+          ok: false,
+          error: "The 48-hour max quote window expired. Request was auto-cancelled and escalated to Superadmin.",
+        };
+      }
+
+      const parsedPrice = Math.round(Number(unitPrice) || 0);
+      if (parsedPrice <= 0) return { ok: false, error: "Enter a valid unit price in PKR." };
+
+      const parsedHours = Math.round(Number(fulfillmentHours) || 0);
+      if (parsedHours < 1 || parsedHours > QUOTE_MAX_HOURS) {
+        return { ok: false, error: "Fulfillment time must be within 24 to 48 hours max." };
+      }
+
+      const qty = Math.max(1, Number(targetRfq.quantity) || 1);
+      const quote = {
+        id: crypto.randomUUID(),
+        rfqId,
+        sellerUserId: state.user.id,
+        supplierId: state.user.supplierId || targetRfq.supplierId || null,
+        sellerName: state.user.companyName || state.user.fullName || "Verified Seller",
+        sellerPhone: state.user.phone || "",
+        sellerCity: state.user.city || "",
+        unitPrice: parsedPrice,
+        totalPrice: parsedPrice * qty,
+        fulfillmentHours: parsedHours,
+        note: String(note ?? "").trim(),
+        createdAt: new Date().toISOString(),
+        status: "quoted",
+      };
+
+      setState((current) => ({
+        ...current,
+        rfqs: (current.rfqs || []).map((r) => {
+          if (r.id !== rfqId) return r;
+          const prevQuotes = Array.isArray(r.quotes) ? r.quotes : [];
+          const withoutMine = prevQuotes.filter((q) => q.sellerUserId !== state.user.id);
+          return {
+            ...r,
+            status: r.status === "ordered" ? "ordered" : "quoted",
+            quotes: [quote, ...withoutMine],
+          };
+        }),
+      }));
+
+      notify("Quote sent to buyer", `Quoted ${parsedHours}h fulfillment within the 24–48h SLA.`);
+      return { ok: true, quoteId: quote.id };
+    }
+
+    function acceptSellerQuote(rfqId, quoteId, details) {
+      if (!state.user) return { ok: false, error: "Please sign in first." };
+      const targetRfq = (state.rfqs || []).find((r) => r.id === rfqId);
+      if (!targetRfq) return { ok: false, error: "Quote request not found." };
+      const quote = (targetRfq.quotes || []).find((q) => q.id === quoteId);
+      if (!quote) return { ok: false, error: "Selected quote not found." };
+
+      const qty = Math.max(1, Number(targetRfq.quantity) || 1);
+      const productId = targetRfq.productId || `rfq-${targetRfq.id.slice(0, 8)}`;
+      const matchedProduct = [...(state.customProducts || []), ...catalogProducts].find((p) => p.id === productId);
+
+      const orderResult = placeOrder(
+        {
+          ...details,
+          fulfillmentWindowHours: quote.fulfillmentHours || QUOTE_MAX_HOURS,
+          sourceQuoteId: quote.id,
+          rfqId: targetRfq.id,
+        },
+        {
+          total: quote.totalPrice,
+          lines: [
+            {
+              productId,
+              title: targetRfq.product || matchedProduct?.title || "Quoted Wholesale Order",
+              unit: matchedProduct?.unit || "unit",
+              unitPrice: quote.unitPrice,
+              quantity: qty,
+              lineTotal: quote.totalPrice,
+              image: matchedProduct?.image || "",
+              supplierId: quote.supplierId || targetRfq.supplierId || matchedProduct?.supplierId || null,
+            },
+          ],
+        }
+      );
+
+      if (!orderResult.ok) return orderResult;
+
+      setState((current) => ({
+        ...current,
+        rfqs: (current.rfqs || []).map((r) => {
+          if (r.id !== rfqId) return r;
+          return {
+            ...r,
+            status: "ordered",
+            orderNumber: orderResult.orderNumber,
+            quotes: (r.quotes || []).map((q) => (q.id === quoteId ? { ...q, status: "accepted" } : q)),
+          };
+        }),
+      }));
+
+      notify("Quote accepted", `Order ${orderResult.orderNumber} sent to ${quote.sellerName} for ${quote.fulfillmentHours}h fulfillment.`);
+      return { ok: true, orderNumber: orderResult.orderNumber };
     }
 
     function applySupplier(application) {
@@ -371,34 +777,60 @@ export function StoreProvider({ children }) {
       const category = String(input.category ?? "").trim();
       const unit = String(input.unit ?? "piece").trim() || "piece";
       const moq = Math.max(1, Math.floor(Number(input.moq) || 1));
-      const price = Math.max(1, Math.round(Number(input.price) || 0));
+      const price = Math.round(Number(input.price) || 0);
+      const salePrice = Math.round(Number(input.salePrice) || 0);
       const leadTimeDays = Math.max(1, Math.floor(Number(input.leadTimeDays) || 7));
       const description = String(input.description ?? "").trim();
+      const rawImages = Array.isArray(input.images)
+        ? input.images
+            .map((img) => (typeof img === "string" ? img : img?.dataUrl))
+            .filter(Boolean)
+        : input.image
+          ? [input.image]
+          : [];
 
-      if (title.length < 3) return { ok: false, error: "Enter a product title (min. 3 characters)." };
-      if (!category) return { ok: false, error: "Select a product category." };
-      if (price <= 0) return { ok: false, error: "Enter a valid wholesale price in PKR." };
+      const evaluation = evaluateProductListing({
+        ...input,
+        title,
+        category,
+        unit,
+        moq,
+        price,
+        salePrice,
+        description,
+        images: rawImages,
+      });
 
-      const tiers = [{ minQty: moq, price }];
+      if (evaluation.missingRequired.length > 0) {
+        const first = evaluation.missingRequired[0];
+        return { ok: false, error: `${first.label}: ${first.detail}` };
+      }
+      if (!evaluation.seoPassed) {
+        return {
+          ok: false,
+          error: `SEO score is ${evaluation.score}/100. Product must score at least 70/100 to publish.`,
+        };
+      }
+
+      const tiers = [{ minQty: moq, price: salePrice }];
       const bulkMinQty = Math.floor(Number(input.bulkMinQty) || 0);
       const bulkPrice = Math.round(Number(input.bulkPrice) || 0);
-      if (bulkMinQty > moq && bulkPrice > 0 && bulkPrice < price) {
+      if (bulkMinQty > moq && bulkPrice > 0 && bulkPrice < salePrice) {
         tiers.push({ minQty: bulkMinQty, price: bulkPrice });
       }
 
       const supplierId = state.user.supplierId || `seller-${state.user.id.slice(0, 8)}`;
-      const slug = title
-        .toLowerCase()
-        .replace(/[^a-z0-9]+/g, "-")
-        .replace(/^-|-$/g, "")
-        .slice(0, 32);
-      const id = `${slug || "product"}-${crypto.randomUUID().slice(0, 6)}`;
+      const slug = evaluation.seoSlug || "product";
+      const id = `${slug.slice(0, 32)}-${crypto.randomUUID().slice(0, 6)}`;
 
       const product = {
         id,
         title,
         category,
-        image: input.image || "/assets/hero-warehouse.jpg",
+        image: rawImages[0],
+        images: rawImages.slice(0, 8),
+        regularPrice: price,
+        salePrice,
         supplierId,
         ownerUserId: state.user.id,
         unit,
@@ -406,13 +838,22 @@ export function StoreProvider({ children }) {
         tiers,
         sold: 0,
         leadTimeDays,
+        seoScore: evaluation.score,
+        seo: {
+          keyword: String(input.seoKeyword ?? "").trim(),
+          title: String(input.seoTitle ?? "").trim(),
+          description: String(input.seoDescription ?? "").trim(),
+          tags: evaluation.seoTags,
+          slug: evaluation.seoSlug,
+          score: evaluation.score,
+        },
         specs: {
           ...(input.material?.trim() ? { Material: input.material.trim() } : {}),
           ...(input.origin?.trim() ? { Origin: input.origin.trim() } : {}),
           ...(input.packaging?.trim() ? { Packaging: input.packaging.trim() } : {}),
           Supplier: state.user.companyName || state.user.fullName || "Verified Wholesaler",
         },
-        description: description || `${title} supplied directly by ${state.user.companyName || state.user.fullName}.`,
+        description,
         createdAt: new Date().toISOString(),
       };
 
@@ -467,6 +908,273 @@ export function StoreProvider({ children }) {
       return { ok: true };
     }
 
+    function adminUpdateProduct(productId, input) {
+      if (state.user?.role !== "superadmin") return { ok: false, error: "Unauthorized" };
+      const title = String(input.title ?? "").trim();
+      const category = String(input.category ?? "").trim();
+      const unit = String(input.unit ?? "piece").trim() || "piece";
+      const moq = Math.max(1, Math.floor(Number(input.moq) || 1));
+      const regularPrice = Math.round(Number(input.regularPrice) || 0);
+      const salePrice = Math.round(Number(input.salePrice) || regularPrice);
+      const leadTimeDays = Math.max(1, Math.floor(Number(input.leadTimeDays) || 7));
+      const description = String(input.description ?? "").trim();
+
+      if (title.length < 3) return { ok: false, error: "Enter a product title (min. 3 characters)." };
+      if (!category) return { ok: false, error: "Select a product category." };
+      if (regularPrice <= 0) return { ok: false, error: "Enter a valid price in PKR." };
+      if (salePrice <= 0 || salePrice > regularPrice) {
+        return { ok: false, error: "Sale price must be between 1 and regular price." };
+      }
+
+      const rawImages = Array.isArray(input.images)
+        ? input.images.map((img) => (typeof img === "string" ? img : img?.dataUrl)).filter(Boolean)
+        : [];
+
+      const existing =
+        (state.customProducts || []).find((item) => item.id === productId) ||
+        catalogProducts.find((item) => item.id === productId);
+      if (!existing) return { ok: false, error: "Product not found." };
+
+      const prevOverride = (state.productOverrides || {})[productId] || {};
+      const base = { ...existing, ...prevOverride };
+      const nextImages = rawImages.length > 0 ? rawImages.slice(0, 8) : base.images || [base.image];
+
+      const nextTiers = [{ minQty: moq, price: salePrice }];
+      const extraTiers = Array.isArray(base.tiers)
+        ? base.tiers.filter((t) => t.minQty > moq && t.price < salePrice)
+        : [];
+      nextTiers.push(...extraTiers);
+
+      const seoEvaluation = input.seoKeyword || input.seoTitle || input.seoDescription || input.seoTags
+        ? evaluateProductListing({
+            title,
+            category,
+            description,
+            unit,
+            moq,
+            price: regularPrice,
+            salePrice,
+            images: nextImages,
+            seoKeyword: input.seoKeyword ?? base.seo?.keyword ?? "",
+            seoTitle: input.seoTitle ?? base.seo?.title ?? "",
+            seoDescription: input.seoDescription ?? base.seo?.description ?? "",
+            seoTags: input.seoTags ?? (base.seo?.tags || []).join(", "),
+          })
+        : null;
+
+      const updatedFields = {
+        title,
+        category,
+        unit,
+        moq,
+        regularPrice,
+        salePrice,
+        tiers: nextTiers,
+        leadTimeDays,
+        description: description || base.description,
+        image: nextImages[0] || base.image,
+        images: nextImages,
+        ...(seoEvaluation
+          ? {
+              seoScore: seoEvaluation.score,
+              seo: {
+                keyword: String(input.seoKeyword ?? base.seo?.keyword ?? "").trim(),
+                title: String(input.seoTitle ?? base.seo?.title ?? "").trim(),
+                description: String(input.seoDescription ?? base.seo?.description ?? "").trim(),
+                tags: seoEvaluation.seoTags,
+                slug: seoEvaluation.seoSlug,
+                score: seoEvaluation.score,
+              },
+            }
+          : {}),
+        updatedAt: new Date().toISOString(),
+      };
+
+      setState((current) => {
+        const isCustom = (current.customProducts || []).some((item) => item.id === productId);
+        return {
+          ...current,
+          customProducts: isCustom
+            ? (current.customProducts || []).map((item) => (item.id === productId ? { ...item, ...updatedFields } : item))
+            : current.customProducts,
+          productOverrides: isCustom
+            ? current.productOverrides
+            : { ...(current.productOverrides || {}), [productId]: { ...prevOverride, ...updatedFields } },
+        };
+      });
+
+      notify("Product updated", `${title} changes saved.`);
+      return { ok: true };
+    }
+
+    function adminDeleteProduct(productId) {
+      if (state.user?.role !== "superadmin") return { ok: false, error: "Unauthorized" };
+      setState((current) => {
+        const deleted = Array.isArray(current.deletedProductIds) ? current.deletedProductIds : [];
+        const nextOverrides = { ...(current.productOverrides || {}) };
+        delete nextOverrides[productId];
+        return {
+          ...current,
+          customProducts: (current.customProducts || []).filter((item) => item.id !== productId),
+          deletedProductIds: deleted.includes(productId) ? deleted : [...deleted, productId],
+          productOverrides: nextOverrides,
+          cart: (current.cart || []).filter((line) => line.productId !== productId),
+        };
+      });
+      notify("Product deleted", "Product was removed from the store.");
+      return { ok: true };
+    }
+
+    function updateEscalation(key, patch) {
+      if (state.user?.role !== "superadmin") return { ok: false, error: "Unauthorized" };
+      setState((current) => {
+        const prev = (current.escalations || {})[key] || {};
+        return {
+          ...current,
+          escalations: {
+            ...(current.escalations || {}),
+            [key]: {
+              ...prev,
+              ...patch,
+              updatedAt: new Date().toISOString(),
+            },
+          },
+        };
+      });
+      return { ok: true };
+    }
+
+    function logEscalationContact({
+      key,
+      targetRole,
+      channel = "in_app",
+      message = "",
+      buyerUserId = null,
+      supplierId = null,
+      sellerReason,
+      buyerWillingStatus,
+      buyerNote,
+    }) {
+      if (state.user?.role !== "superadmin") return { ok: false, error: "Unauthorized" };
+      const text = String(message ?? "").trim();
+      const nowIso = new Date().toISOString();
+
+      setState((current) => {
+        const prev = (current.escalations || {})[key] || {};
+        const prevLogs = Array.isArray(prev.contactLogs) ? prev.contactLogs : [];
+        const newLog = text
+          ? [
+              {
+                id: crypto.randomUUID(),
+                targetRole,
+                channel,
+                message: text,
+                adminEmail: current.user?.email || SUPERADMIN_EMAIL,
+                createdAt: nowIso,
+              },
+              ...prevLogs,
+            ]
+          : prevLogs;
+
+        const nextMessages = [...(current.messages || [])];
+        if (text && channel === "in_app" && (buyerUserId || supplierId)) {
+          nextMessages.push({
+            id: crypto.randomUUID(),
+            userId: buyerUserId || current.user?.id,
+            supplierId: supplierId || "superadmin-escalation",
+            productId: null,
+            sender: "superadmin",
+            targetRole,
+            body: `[Superadmin Follow-Up] ${text}`,
+            createdAt: nowIso,
+          });
+        }
+
+        return {
+          ...current,
+          messages: nextMessages,
+          escalations: {
+            ...(current.escalations || {}),
+            [key]: {
+              ...prev,
+              ...(sellerReason !== undefined ? { sellerReason } : {}),
+              ...(buyerWillingStatus !== undefined ? { buyerWillingStatus } : {}),
+              ...(buyerNote !== undefined ? { buyerNote } : {}),
+              contactLogs: newLog,
+              updatedAt: nowIso,
+            },
+          },
+        };
+      });
+
+      notify(
+        `Follow-up saved (${targetRole === "seller" ? "Seller" : "Buyer"})`,
+        text ? "Message & reason logged in Superadmin escalations." : "Escalation status updated."
+      );
+      return { ok: true };
+    }
+
+    function reopenWillingBuyerRfq({
+      key,
+      product,
+      productId = null,
+      category = "",
+      quantity = "1",
+      city = "",
+      phone = "",
+      buyerUserId = null,
+      buyerName = "Buyer",
+      buyerEmail = "",
+      details = "",
+    }) {
+      if (state.user?.role !== "superadmin") return { ok: false, error: "Unauthorized" };
+      const now = Date.now();
+      const newId = crypto.randomUUID();
+      const reopenedRfq = {
+        id: newId,
+        product,
+        productId,
+        supplierId: null,
+        sellerUserId: null,
+        category,
+        quantity: String(quantity || 1),
+        city,
+        phone,
+        buyerUserId,
+        buyerName,
+        buyerEmail,
+        details: details || "Re-opened by Superadmin for willing buyer (48h quote window).",
+        escalatedFromKey: key,
+        status: "open",
+        targetWindowHours: 24,
+        maxWindowHours: QUOTE_MAX_HOURS,
+        createdAt: new Date(now).toISOString(),
+        quoteDeadlineAt: new Date(now + QUOTE_MAX_HOURS * 3600 * 1000).toISOString(),
+        quotes: [],
+      };
+
+      setState((current) => {
+        const prev = (current.escalations || {})[key] || {};
+        return {
+          ...current,
+          rfqs: [reopenedRfq, ...(current.rfqs || [])],
+          escalations: {
+            ...(current.escalations || {}),
+            [key]: {
+              ...prev,
+              buyerWillingStatus: "willing",
+              reopenedRfqId: newId,
+              resolved: true,
+              updatedAt: new Date(now).toISOString(),
+            },
+          },
+        };
+      });
+
+      notify("Re-opened for 48h quotes", `${product} sent to all marketplace sellers for the willing buyer.`);
+      return { ok: true, rfqId: newId };
+    }
+
     return {
       notify,
       signUp,
@@ -475,23 +1183,36 @@ export function StoreProvider({ children }) {
       hasAccount,
       resetPassword,
       updateUserRole,
+      deleteUserAccount,
+      upgradeToSeller,
       updateOrderStatus,
+      sellerUpdateOrderStatus,
       addToCart,
       setQty,
       removeFromCart,
       placeOrder,
       sendMessage,
       postRfq,
+      submitSellerQuote,
+      acceptSellerQuote,
       applySupplier,
       addSellerProduct,
       deleteSellerProduct,
+      adminUpdateProduct,
+      adminDeleteProduct,
+      updateEscalation,
+      logEscalationContact,
+      reopenWillingBuyerRfq,
     };
   }, [state]);
 
-  const allProducts = useMemo(
-    () => [...(state.customProducts || []), ...catalogProducts],
-    [state.customProducts]
-  );
+  const allProducts = useMemo(() => {
+    const deleted = new Set(state.deletedProductIds || []);
+    const overrides = state.productOverrides || {};
+    return [...(state.customProducts || []), ...catalogProducts]
+      .filter((item) => !deleted.has(item.id))
+      .map((item) => (overrides[item.id] ? { ...item, ...overrides[item.id] } : item));
+  }, [state.customProducts, state.deletedProductIds, state.productOverrides]);
   const allSuppliers = useMemo(
     () => [...(state.customSuppliers || []), ...catalogSuppliers],
     [state.customSuppliers]
