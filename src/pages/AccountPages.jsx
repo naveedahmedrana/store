@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Link, Navigate, useSearchParams } from "react-router-dom";
-import { BadgeCheck, CircleCheck, Clock, FileText, MessageSquare, Package, Send } from "lucide-react";
+import { ArrowLeftRight, BadgeCheck, CircleCheck, Clock, FileText, Heart, MessageSquare, Package, Send, Star, Trash2 } from "lucide-react";
+import ProductCard from "../components/ProductCard";
 import {
   Button,
   Dialog,
@@ -16,7 +17,7 @@ import {
   Textarea,
   useDocumentTitle,
 } from "../components/ui";
-import { PHONE, formatRs, getSlaStatus, payments } from "../lib";
+import { PHONE, formatRs, getSlaStatus, payments, priceForQty, priceRange } from "../lib";
 import { useStore } from "../store";
 
 const statusClass = {
@@ -255,13 +256,30 @@ export function OrdersPage() {
                     </div>
                   </header>
                   <ul className="divide-y">
-                    {order.items.map((item) => (
-                      <li key={item.productId} className="flex items-center justify-between gap-4 px-5 py-3 text-sm">
-                        <Link to={`/product/${item.productId}`} className="min-w-0 truncate hover:text-primary hover:underline">
-                          {item.title}
-                        </Link>
+                    {order.items.map((item, idx) => (
+                      <li key={`${item.productId}-${item.variant || ""}-${idx}`} className="flex flex-wrap items-center justify-between gap-4 px-5 py-3 text-sm">
+                        <div className="min-w-0 flex-1 space-y-1">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <Link to={`/product/${item.productId}`} className="truncate hover:text-primary hover:underline">
+                              {item.title}
+                            </Link>
+                            {item.isSample && (
+                              <span className="rounded-full bg-cta-soft px-2 py-0.5 text-[10px] font-semibold uppercase text-cta">
+                                Sample
+                              </span>
+                            )}
+                            {item.variant && (
+                              <span className="rounded-full bg-primary-soft px-2 py-0.5 text-[10px] font-semibold text-primary">
+                                {item.variant}
+                              </span>
+                            )}
+                          </div>
+                          {item.oemNote && (
+                            <p className="text-xs text-muted-foreground">OEM / Custom note: {item.oemNote}</p>
+                          )}
+                        </div>
                         <span className="shrink-0 text-muted-foreground">
-                          {item.quantity} {item.unit}s × {formatRs(item.unitPrice)}
+                          {item.quantity} {item.isSample ? "sample" : `${item.unit}s`} × {formatRs(item.unitPrice)}
                         </span>
                       </li>
                     ))}
@@ -436,6 +454,14 @@ export function MessagesPage() {
                     mineMessage ? "self-end bg-primary text-primary-foreground" : "self-start bg-muted"
                   }`}
                 >
+                  {message.sender === "superadmin" && (
+                    <p className="mb-1 text-[10px] font-semibold uppercase text-cta">Superadmin Support</p>
+                  )}
+                  {message.sender === "seller" && (
+                    <p className="mb-1 text-[10px] font-semibold uppercase text-primary">
+                      {message.senderName || active?.name || "Seller"}
+                    </p>
+                  )}
                   {product && <p className="mb-1 text-xs opacity-75">Re: {product.title}</p>}
                   <p className="whitespace-pre-wrap">{message.body}</p>
                   <p className="mt-1 text-right text-[10px] opacity-60">
@@ -467,6 +493,230 @@ export function MessagesPage() {
           )}
         </section>
       </div>
+    </div>
+  );
+}
+
+export function WishlistPage() {
+  const { allProducts, wishlistIds = [] } = useStore();
+  useDocumentTitle("Saved Wishlist — store.pk");
+
+  const savedProducts = wishlistIds
+    .map((id) => allProducts.find((item) => item.id === id))
+    .filter(Boolean);
+
+  return (
+    <div className="container-page space-y-6 pt-8">
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <h1 className="text-3xl font-bold">Saved Wishlist ({savedProducts.length})</h1>
+          <p className="mt-1 text-sm text-muted-foreground">
+            Keep track of wholesale products and suppliers you plan to order or quote.
+          </p>
+        </div>
+        <Button asChild variant="outline-primary">
+          <Link to="/products">Browse products</Link>
+        </Button>
+      </div>
+
+      {savedProducts.length === 0 ? (
+        <div className="flex flex-col items-center gap-3 rounded-2xl border bg-card py-16 text-center shadow-card">
+          <Heart className="size-12 text-muted-foreground" />
+          <h2 className="text-xl font-bold">Your wishlist is empty</h2>
+          <p className="max-w-sm text-sm text-muted-foreground">
+            Tap the heart icon on any product card or product page to save items for later.
+          </p>
+          <Button asChild variant="cta" className="mt-2">
+            <Link to="/products">Explore wholesale catalog</Link>
+          </Button>
+        </div>
+      ) : (
+        <div className="grid grid-cols-2 gap-4 md:grid-cols-3 xl:grid-cols-4">
+          {savedProducts.map((product) => (
+            <ProductCard key={product.id} product={product} />
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+export function ComparePage() {
+  const { allProducts, compareIds = [], getSupplierById, getProductRating, toggleCompare, clearCompare } = useStore();
+  useDocumentTitle("Compare Products — store.pk");
+
+  const items = compareIds
+    .map((id) => allProducts.find((p) => p.id === id))
+    .filter(Boolean);
+
+  return (
+    <div className="container-page space-y-6 pt-8">
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <h1 className="text-3xl font-bold">Compare Products ({items.length}/4)</h1>
+          <p className="mt-1 text-sm text-muted-foreground">
+            Side-by-side comparison of wholesale pricing, MOQ, sample price, lead time, and supplier verification.
+          </p>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          {items.length > 0 && (
+            <Button type="button" variant="outline" onClick={clearCompare}>
+              <Trash2 className="size-4" /> Clear all
+            </Button>
+          )}
+          <Button asChild variant="outline-primary">
+            <Link to="/products">Browse products</Link>
+          </Button>
+        </div>
+      </div>
+
+      {items.length === 0 ? (
+        <div className="flex flex-col items-center gap-3 rounded-2xl border bg-card py-16 text-center shadow-card">
+          <ArrowLeftRight className="size-12 text-muted-foreground" />
+          <h2 className="text-xl font-bold">No products selected to compare</h2>
+          <p className="max-w-sm text-sm text-muted-foreground">
+            Click the Compare icon on up to 4 products to compare prices, MOQs, and supplier details side by side.
+          </p>
+          <Button asChild variant="cta" className="mt-2">
+            <Link to="/products">Pick products to compare</Link>
+          </Button>
+        </div>
+      ) : (
+        <div className="overflow-x-auto rounded-2xl border bg-card shadow-card">
+          <table className="w-full text-left text-sm">
+            <thead>
+              <tr className="border-b">
+                <th className="p-4 text-xs font-semibold uppercase tracking-wider text-muted-foreground">Feature</th>
+                {items.map((product) => (
+                  <th key={product.id} className="p-4">
+                    <div className="space-y-2">
+                      <img
+                        src={product.image}
+                        alt={product.title}
+                        className="size-20 rounded-lg border object-cover"
+                      />
+                      <Link to={`/product/${product.id}`} className="block font-semibold hover:text-primary hover:underline">
+                        {product.title}
+                      </Link>
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="ghost"
+                        className="text-destructive"
+                        onClick={() => toggleCompare(product.id)}
+                      >
+                        <Trash2 className="size-3.5" /> Remove
+                      </Button>
+                    </div>
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody className="divide-y">
+              <tr>
+                <td className="p-4 font-semibold text-muted-foreground">Wholesale Price</td>
+                {items.map((p) => {
+                  const range = priceRange(p);
+                  return (
+                    <td key={p.id} className="p-4 font-display font-bold">
+                      {range.min === range.max ? formatRs(range.min) : `${formatRs(range.min)} – ${formatRs(range.max)}`} / {p.unit}
+                    </td>
+                  );
+                })}
+              </tr>
+              <tr>
+                <td className="p-4 font-semibold text-muted-foreground">Sample Price</td>
+                {items.map((p) => (
+                  <td key={p.id} className="p-4">
+                    {formatRs(Number(p.samplePrice) || priceForQty(p, 1))} / sample
+                  </td>
+                ))}
+              </tr>
+              <tr>
+                <td className="p-4 font-semibold text-muted-foreground">Min. Order (MOQ)</td>
+                {items.map((p) => (
+                  <td key={p.id} className="p-4">{p.moq} {p.unit}s</td>
+                ))}
+              </tr>
+              <tr>
+                <td className="p-4 font-semibold text-muted-foreground">Lead Time</td>
+                {items.map((p) => (
+                  <td key={p.id} className="p-4">{p.leadTimeDays} days</td>
+                ))}
+              </tr>
+              <tr>
+                <td className="p-4 font-semibold text-muted-foreground">Variants & OEM</td>
+                {items.map((p) => (
+                  <td key={p.id} className="p-4 text-xs">
+                    {Array.isArray(p.variants) && p.variants.length > 0 ? p.variants.join(", ") : "Standard"}
+                    {p.oemAvailable ? " · OEM / Custom Logo" : ""}
+                  </td>
+                ))}
+              </tr>
+              <tr>
+                <td className="p-4 font-semibold text-muted-foreground">Supplier</td>
+                {items.map((p) => {
+                  const sup = getSupplierById(p.supplierId);
+                  return (
+                    <td key={p.id} className="p-4">
+                      {sup ? (
+                        <Link to={`/supplier/${sup.id}`} className="font-medium text-primary hover:underline">
+                          {sup.name}
+                        </Link>
+                      ) : "—"}
+                    </td>
+                  );
+                })}
+              </tr>
+              <tr>
+                <td className="p-4 font-semibold text-muted-foreground">City & Verification</td>
+                {items.map((p) => {
+                  const sup = getSupplierById(p.supplierId);
+                  return (
+                    <td key={p.id} className="p-4 text-xs">
+                      {sup?.city || "Pakistan"} ·{" "}
+                      {sup?.verified ? (
+                        <span className="inline-flex items-center gap-1 font-semibold text-verified">
+                          <BadgeCheck className="size-3.5" /> Verified
+                        </span>
+                      ) : (
+                        <span className="text-muted-foreground">Pending</span>
+                      )}
+                    </td>
+                  );
+                })}
+              </tr>
+              <tr>
+                <td className="p-4 font-semibold text-muted-foreground">Buyer Rating</td>
+                {items.map((p) => {
+                  const r = getProductRating ? getProductRating(p.id) : null;
+                  return (
+                    <td key={p.id} className="p-4 text-xs">
+                      {r ? (
+                        <span className="inline-flex items-center gap-1 font-semibold">
+                          <Star className="size-3.5 fill-current text-cta" /> {r.average}/5 ({r.count})
+                        </span>
+                      ) : (
+                        `${p.sold.toLocaleString("en-PK")} sold`
+                      )}
+                    </td>
+                  );
+                })}
+              </tr>
+              <tr>
+                <td className="p-4 font-semibold text-muted-foreground">Action</td>
+                {items.map((p) => (
+                  <td key={p.id} className="p-4">
+                    <Button asChild size="sm" variant="cta">
+                      <Link to={`/product/${p.id}`}>View & Order</Link>
+                    </Button>
+                  </td>
+                ))}
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      )}
     </div>
   );
 }

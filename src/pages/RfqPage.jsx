@@ -1,15 +1,28 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { CircleCheck, Users, Zap, FileText } from "lucide-react";
+import { CircleCheck, FileText, FileUp, Users, X, Zap } from "lucide-react";
 import { Button, Field, Input, Textarea, useDocumentTitle } from "../components/ui";
-import { PHONE, categories } from "../lib";
+import { PHONE, categories, readUploadFile } from "../lib";
 import { useStore } from "../store";
 
 export default function RfqPage() {
   const [errors, setErrors] = useState({});
   const [done, setDone] = useState(false);
+  const [attachment, setAttachment] = useState(null);
   const { postRfq, notify } = useStore();
   useDocumentTitle("Request for Quotation — store.pk");
+
+  async function handleAttachment(event) {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (!file) return;
+    try {
+      const uploaded = await readUploadFile(file, 720, 0.68);
+      setAttachment(uploaded);
+    } catch {
+      notify("Upload failed", "Could not read that file. Please try an image or PDF.");
+    }
+  }
 
   function submit(event) {
     event.preventDefault();
@@ -22,7 +35,8 @@ export default function RfqPage() {
     if (!PHONE.test(String(data.phone).trim())) next.phone = "Enter a Pakistani mobile number, e.g. 0300 1234567";
     setErrors(next);
     if (Object.keys(next).length) return;
-    postRfq(data);
+    postRfq({ ...data, attachment });
+    setAttachment(null);
     setDone(true);
     notify("Request posted", "Sellers will send quotes within 24 to 48 hours max.");
   }
@@ -88,6 +102,25 @@ export default function RfqPage() {
             <Field label="Details (optional)" error={errors.details}>
               <Textarea name="details" rows={4} placeholder="Size, material, colours, packaging, delivery timeline…" />
             </Field>
+            <div className="space-y-1.5">
+              <span className="text-sm font-medium">Reference image / spec sheet (optional)</span>
+              <div className="flex flex-wrap items-center gap-3">
+                <label className="inline-flex cursor-pointer items-center gap-2 rounded-lg border border-dashed border-input bg-muted px-3 py-2 text-xs font-medium hover:border-primary">
+                  <FileUp className="size-4 text-primary" />
+                  <span>{attachment ? attachment.name : "Upload sample photo, logo or spec PDF"}</span>
+                  <input type="file" accept="image/*,.pdf" className="sr-only" onChange={handleAttachment} />
+                </label>
+                {attachment && (
+                  <button
+                    type="button"
+                    onClick={() => setAttachment(null)}
+                    className="inline-flex cursor-pointer items-center gap-1 text-xs text-destructive hover:underline"
+                  >
+                    <X className="size-3.5" /> Remove
+                  </button>
+                )}
+              </div>
+            </div>
             <Button type="submit" variant="cta" size="xl" className="w-full">
               Get quotations (24–48h)
             </Button>

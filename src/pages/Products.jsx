@@ -1,48 +1,183 @@
+import { useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { SearchX } from "lucide-react";
+import { SearchX, SlidersHorizontal } from "lucide-react";
 import ProductCard from "../components/ProductCard";
-import { CategoryIcon, useDocumentTitle } from "../components/ui";
+import { CategoryIcon, Input, useDocumentTitle } from "../components/ui";
 import { categories, categoryBySlug, filterProducts } from "../lib";
 import { useStore } from "../store";
 
 export default function Products() {
-  const [params] = useSearchParams();
+  const [params, setParams] = useSearchParams();
   const { allProducts, allSuppliers } = useStore();
   const category = params.get("category") || "";
   const q = params.get("q") || "";
-  const results = filterProducts(allProducts, allSuppliers, { category, q });
+
+  const [minPrice, setMinPrice] = useState("");
+  const [maxPrice, setMaxPrice] = useState("");
+  const [maxMoq, setMaxMoq] = useState("");
+  const [city, setCity] = useState("");
+  const [verifiedOnly, setVerifiedOnly] = useState(false);
+  const [sort, setSort] = useState("default");
+
+  const cities = useMemo(() => {
+    const set = new Set();
+    for (const sup of allSuppliers) {
+      if (sup.city && sup.city.trim()) set.add(sup.city.trim());
+    }
+    return Array.from(set).sort((a, b) => a.localeCompare(b));
+  }, [allSuppliers]);
+
+  const results = filterProducts(allProducts, allSuppliers, {
+    category,
+    q,
+    minPrice,
+    maxPrice,
+    maxMoq,
+    city,
+    verifiedOnly,
+    sort,
+  });
+
   const active = category ? categoryBySlug(category) : null;
   const title = q ? `Results for “${q}”` : active?.name ?? "All products";
+  const hasFilters = Boolean(q || category || minPrice || maxPrice || maxMoq || city || verifiedOnly || sort !== "default");
   useDocumentTitle(`${title} — store.pk`);
+
+  function clearAll() {
+    setMinPrice("");
+    setMaxPrice("");
+    setMaxMoq("");
+    setCity("");
+    setVerifiedOnly(false);
+    setSort("default");
+    if (q || category) setParams({});
+  }
 
   return (
     <div className="container-page grid gap-8 pt-8 lg:grid-cols-[240px_1fr]">
-      <aside className="space-y-1">
-        <p className="px-3 pb-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">Categories</p>
-        <FilterLink active={!category} to={q ? `/products?q=${encodeURIComponent(q)}` : "/products"} label="All categories" />
-        {categories.map((item) => (
-          <FilterLink
-            key={item.slug}
-            active={category === item.slug}
-            to={`/products?category=${item.slug}${q ? `&q=${encodeURIComponent(q)}` : ""}`}
-            label={item.name}
-            icon={item.icon}
-          />
-        ))}
+      <aside className="space-y-6">
+        <div className="space-y-1">
+          <p className="px-3 pb-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">Categories</p>
+          <FilterLink active={!category} to={q ? `/products?q=${encodeURIComponent(q)}` : "/products"} label="All categories" />
+          {categories.map((item) => (
+            <FilterLink
+              key={item.slug}
+              active={category === item.slug}
+              to={`/products?category=${item.slug}${q ? `&q=${encodeURIComponent(q)}` : ""}`}
+              label={item.name}
+              icon={item.icon}
+            />
+          ))}
+        </div>
+
+        <div className="space-y-4 rounded-xl border bg-card p-4 shadow-card">
+          <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+            <SlidersHorizontal className="size-3.5 text-primary" /> Filters
+          </div>
+
+          <div className="space-y-1.5">
+            <span className="text-xs font-medium text-foreground">Price Range (PKR)</span>
+            <div className="grid grid-cols-2 gap-2">
+              <Input
+                type="number"
+                min="0"
+                placeholder="Min"
+                value={minPrice}
+                onChange={(e) => setMinPrice(e.target.value)}
+              />
+              <Input
+                type="number"
+                min="0"
+                placeholder="Max"
+                value={maxPrice}
+                onChange={(e) => setMaxPrice(e.target.value)}
+              />
+            </div>
+          </div>
+
+          <div className="space-y-1.5">
+            <label htmlFor="filter-moq" className="text-xs font-medium text-foreground">
+              Max MOQ
+            </label>
+            <select
+              id="filter-moq"
+              value={maxMoq}
+              onChange={(e) => setMaxMoq(e.target.value)}
+              className="h-9 w-full rounded-md border border-input bg-transparent px-3 text-sm outline-none focus:border-primary"
+            >
+              <option value="">Any MOQ</option>
+              <option value="10">Up to 10 units</option>
+              <option value="50">Up to 50 units</option>
+              <option value="100">Up to 100 units</option>
+              <option value="500">Up to 500 units</option>
+            </select>
+          </div>
+
+          <div className="space-y-1.5">
+            <label htmlFor="filter-city" className="text-xs font-medium text-foreground">
+              Supplier City / Hub
+            </label>
+            <select
+              id="filter-city"
+              value={city}
+              onChange={(e) => setCity(e.target.value)}
+              className="h-9 w-full rounded-md border border-input bg-transparent px-3 text-sm outline-none focus:border-primary"
+            >
+              <option value="">All cities in Pakistan</option>
+              {cities.map((c) => (
+                <option key={c} value={c}>{c}</option>
+              ))}
+            </select>
+          </div>
+
+          <label className="flex cursor-pointer items-center gap-2 text-xs font-medium text-foreground">
+            <input
+              type="checkbox"
+              checked={verifiedOnly}
+              onChange={(e) => setVerifiedOnly(e.target.checked)}
+              className="size-4"
+            />
+            Verified suppliers only
+          </label>
+        </div>
       </aside>
+
       <section className="space-y-5">
-        <div className="flex flex-wrap items-end justify-between gap-2">
+        <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
             <h1 className="text-3xl font-bold">{title}</h1>
             <p className="mt-1 text-sm text-muted-foreground">
               {results.length} {results.length === 1 ? "product" : "products"} from suppliers in Pakistan
             </p>
           </div>
-          {(q || category) && (
-            <Link to="/products" className="text-sm font-semibold text-primary hover:underline">
-              Clear filters
-            </Link>
-          )}
+          <div className="flex flex-wrap items-center gap-3">
+            <div className="flex items-center gap-2">
+              <label htmlFor="sort-products" className="text-xs font-medium text-muted-foreground">
+                Sort:
+              </label>
+              <select
+                id="sort-products"
+                value={sort}
+                onChange={(e) => setSort(e.target.value)}
+                className="h-9 rounded-md border border-input bg-card px-3 text-sm outline-none focus:border-primary"
+              >
+                <option value="default">Featured</option>
+                <option value="top_selling">Top Selling</option>
+                <option value="price_asc">Price: Low to High</option>
+                <option value="price_desc">Price: High to Low</option>
+                <option value="newest">Newest Listed</option>
+              </select>
+            </div>
+            {hasFilters && (
+              <button
+                type="button"
+                onClick={clearAll}
+                className="cursor-pointer text-sm font-semibold text-primary hover:underline"
+              >
+                Clear filters
+              </button>
+            )}
+          </div>
         </div>
         {results.length > 0 ? (
           <div className="grid grid-cols-2 gap-4 md:grid-cols-3 xl:grid-cols-4">
@@ -55,11 +190,22 @@ export default function Products() {
             <SearchX className="size-10 text-muted-foreground" />
             <p className="font-display text-lg font-semibold">No products found</p>
             <p className="max-w-sm text-sm text-muted-foreground">
-              Try a different word, or post a Request for Quotation and let suppliers come to you.
+              Try adjusting your price, MOQ or city filters, or post a Request for Quotation.
             </p>
-            <Link to="/rfq" className="mt-2 text-sm font-semibold text-cta hover:underline">
-              Post a request
-            </Link>
+            <div className="mt-2 flex flex-wrap justify-center gap-3">
+              {hasFilters && (
+                <button
+                  type="button"
+                  onClick={clearAll}
+                  className="cursor-pointer text-sm font-semibold text-primary hover:underline"
+                >
+                  Reset filters
+                </button>
+              )}
+              <Link to="/rfq" className="text-sm font-semibold text-cta hover:underline">
+                Post a request
+              </Link>
+            </div>
           </div>
         )}
       </section>

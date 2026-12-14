@@ -38,17 +38,46 @@ export function getSupplier(id) {
   return suppliers.find((supplier) => supplier.id === id);
 }
 
-export function filterProducts(list, supplierList, { category, q }) {
+export function filterProducts(
+  list,
+  supplierList,
+  { category, q, minPrice, maxPrice, maxMoq, city, verifiedOnly, sort } = {}
+) {
   const query = q?.trim().toLowerCase();
-  return list.filter((product) => {
+  const minP = Number(minPrice) || 0;
+  const maxP = Number(maxPrice) || 0;
+  const moqLimit = Number(maxMoq) || 0;
+  const cityFilter = city?.trim().toLowerCase();
+
+  const filtered = list.filter((product) => {
     if (category && product.category !== category) return false;
+    const supplier = supplierList.find((item) => item.id === product.supplierId);
+    if (verifiedOnly && !supplier?.verified) return false;
+    if (cityFilter && (supplier?.city || "").toLowerCase() !== cityFilter) return false;
+    if (moqLimit > 0 && product.moq > moqLimit) return false;
+    const range = priceRange(product);
+    if (minP > 0 && range.max < minP) return false;
+    if (maxP > 0 && range.min > maxP) return false;
     if (query) {
-      const supplier = supplierList.find((item) => item.id === product.supplierId);
       const haystack = `${product.title} ${product.description} ${supplier?.name ?? ""} ${supplier?.city ?? ""}`.toLowerCase();
       if (!haystack.includes(query)) return false;
     }
     return true;
   });
+
+  if (sort === "top_selling") {
+    return [...filtered].sort((a, b) => (b.sold || 0) - (a.sold || 0));
+  }
+  if (sort === "price_asc") {
+    return [...filtered].sort((a, b) => priceRange(a).min - priceRange(b).min);
+  }
+  if (sort === "price_desc") {
+    return [...filtered].sort((a, b) => priceRange(b).min - priceRange(a).min);
+  }
+  if (sort === "newest") {
+    return [...filtered].sort((a, b) => new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime());
+  }
+  return filtered;
 }
 
 export function priceForQty(product, qty) {
@@ -70,19 +99,24 @@ export function quoteCart(lines, catalogProducts) {
   for (const line of lines) {
     const product = catalogProducts.find((item) => item.id === line.productId);
     if (!product) return { ok: false, error: "A product in your cart is no longer available" };
-    if (line.quantity < product.moq) {
+    if (!line.isSample && line.quantity < product.moq) {
       return { ok: false, error: `Minimum order for "${product.title}" is ${product.moq} ${product.unit}s` };
     }
-    const unitPrice = priceForQty(product, line.quantity);
+    const unitPrice = line.isSample
+      ? Number(product.samplePrice) || priceForQty(product, 1)
+      : priceForQty(product, line.quantity);
     priced.push({
       productId: product.id,
-      title: product.title,
+      title: line.isSample ? `${product.title} (Sample)` : product.title,
       unit: product.unit,
       unitPrice,
       quantity: line.quantity,
       lineTotal: unitPrice * line.quantity,
       image: product.image,
       supplierId: product.supplierId,
+      isSample: Boolean(line.isSample),
+      variant: line.variant || "",
+      oemNote: line.oemNote || "",
     });
   }
   return { ok: true, lines: priced, total: priced.reduce((sum, line) => sum + line.lineTotal, 0) };

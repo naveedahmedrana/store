@@ -7,7 +7,7 @@ import { useStore } from "../store";
 
 export default function SupplierPage() {
   const { id } = useParams();
-  const { allProducts, getSupplierById } = useStore();
+  const { allProducts, productReviews = [], getSupplierById } = useStore();
   const supplier = getSupplierById(id);
   const list = supplier ? productsForSupplier(supplier.id, allProducts) : [];
   useDocumentTitle(supplier ? `${supplier.name} — Supplier on store.pk` : "Supplier not found — store.pk");
@@ -22,6 +22,13 @@ export default function SupplierPage() {
       </div>
     );
   }
+
+  const productIdSet = new Set(list.map((p) => p.id));
+  const supplierReviews = productReviews.filter((r) => productIdSet.has(r.productId));
+  const liveRating =
+    supplierReviews.length > 0
+      ? Math.round((supplierReviews.reduce((s, r) => s + (Number(r.rating) || 0), 0) / supplierReviews.length) * 10) / 10
+      : null;
 
   return (
     <div className="container-page space-y-10 pt-8">
@@ -47,7 +54,9 @@ export default function SupplierPage() {
               <BadgeCheck className="size-4" /> Verified supplier
             </Link>
           ) : (
-            <p className="text-sm text-muted-foreground">Not yet verified</p>
+            <span className="inline-flex w-fit items-center rounded-full bg-cta-soft px-3 py-0.5 text-xs font-semibold text-cta">
+              {supplier.verificationStatus === "rejected" ? "Verification Rejected" : "Pending Verification"}
+            </span>
           )}
           <ul className="flex flex-wrap gap-x-6 gap-y-1 text-sm text-muted-foreground">
             <li className="flex items-center gap-1.5">
@@ -57,7 +66,9 @@ export default function SupplierPage() {
               <Clock className="size-4" /> {supplier.years} years on store.pk
             </li>
             <li className="flex items-center gap-1.5">
-              <Star className="size-4" /> {supplier.rating}/5 · {supplier.responseRate}% response rate
+              <Star className="size-4" />{" "}
+              {liveRating ? `${liveRating}/5 (${supplierReviews.length} buyer reviews)` : `${supplier.rating}/5`} ·{" "}
+              {supplier.responseRate}% response rate
             </li>
           </ul>
         </div>

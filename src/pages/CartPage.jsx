@@ -18,7 +18,9 @@ export default function CartPage() {
 
   const total = cart.reduce((sum, line) => {
     const product = allProducts.find((item) => item.id === line.productId);
-    return product ? sum + priceForQty(product, line.quantity) * line.quantity : sum;
+    if (!product) return sum;
+    const unit = line.isSample ? Number(product.samplePrice) || priceForQty(product, 1) : priceForQty(product, line.quantity);
+    return sum + unit * line.quantity;
   }, 0);
 
   function submit(event) {
@@ -75,10 +77,14 @@ export default function CartPage() {
           const product = allProducts.find((item) => item.id === line.productId);
           if (!product) return null;
           const supplier = getSupplierById(product.supplierId);
-          const unit = priceForQty(product, line.quantity);
-          const low = line.quantity < product.moq;
+          const unit = line.isSample
+            ? Number(product.samplePrice) || priceForQty(product, 1)
+            : priceForQty(product, line.quantity);
+          const low = !line.isSample && line.quantity < product.moq;
+          const lineOptions = { isSample: Boolean(line.isSample), variant: line.variant || "" };
+          const lineKey = `${line.productId}-${line.variant || ""}-${line.isSample ? "sample" : "bulk"}`;
           return (
-            <div key={line.productId} className="flex gap-4 rounded-xl border bg-card p-4 shadow-card">
+            <div key={lineKey} className="flex gap-4 rounded-xl border bg-card p-4 shadow-card">
               <img
                 src={product.image}
                 alt={product.title}
@@ -88,12 +94,27 @@ export default function CartPage() {
                 className="size-24 shrink-0 rounded-lg object-cover"
               />
               <div className="flex min-w-0 flex-1 flex-col gap-1">
-                <Link to={`/product/${product.id}`} className="line-clamp-2 text-sm font-semibold hover:text-primary">
-                  {product.title}
-                </Link>
+                <div className="flex flex-wrap items-center gap-2">
+                  <Link to={`/product/${product.id}`} className="line-clamp-2 text-sm font-semibold hover:text-primary">
+                    {product.title}
+                  </Link>
+                  {line.isSample && (
+                    <span className="rounded-full bg-cta-soft px-2 py-0.5 text-[10px] font-semibold uppercase text-cta">
+                      Sample Order
+                    </span>
+                  )}
+                  {line.variant && (
+                    <span className="rounded-full bg-primary-soft px-2 py-0.5 text-[10px] font-semibold text-primary">
+                      {line.variant}
+                    </span>
+                  )}
+                </div>
                 <p className="text-xs text-muted-foreground">
                   {supplier?.name} · {supplier?.city}
                 </p>
+                {line.oemNote && (
+                  <p className="text-xs text-foreground">OEM / Custom note: {line.oemNote}</p>
+                )}
                 <div className="mt-auto flex flex-wrap items-center gap-3 pt-2">
                   <div className="flex items-center rounded-full border">
                     <button
@@ -101,7 +122,7 @@ export default function CartPage() {
                       aria-label="Decrease quantity"
                       className="p-2 hover:text-primary disabled:opacity-40"
                       disabled={line.quantity <= 1}
-                      onClick={() => setQty(product.id, Math.max(1, line.quantity - 10))}
+                      onClick={() => setQty(product.id, Math.max(1, line.quantity - (line.isSample ? 1 : 10)), lineOptions)}
                     >
                       <Minus className="size-4" />
                     </button>
@@ -113,7 +134,7 @@ export default function CartPage() {
                       defaultValue={line.quantity}
                       onBlur={(event) => {
                         const next = Math.max(1, Math.floor(Number(event.target.value) || 1));
-                        if (next !== line.quantity) setQty(product.id, next);
+                        if (next !== line.quantity) setQty(product.id, next, lineOptions);
                       }}
                       className="w-20 bg-transparent text-center text-sm outline-none"
                     />
@@ -121,17 +142,17 @@ export default function CartPage() {
                       type="button"
                       aria-label="Increase quantity"
                       className="p-2 hover:text-primary"
-                      onClick={() => setQty(product.id, line.quantity + 10)}
+                      onClick={() => setQty(product.id, line.quantity + (line.isSample ? 1 : 10), lineOptions)}
                     >
                       <Plus className="size-4" />
                     </button>
                   </div>
                   <span className="text-xs text-muted-foreground">
-                    {formatRs(unit)} / {product.unit}
+                    {formatRs(unit)} / {line.isSample ? "sample" : product.unit}
                   </span>
                   <button
                     type="button"
-                    onClick={() => removeFromCart(product.id)}
+                    onClick={() => removeFromCart(product.id, lineOptions)}
                     className="ml-auto flex items-center gap-1 text-xs text-muted-foreground hover:text-destructive"
                   >
                     <Trash2 className="size-3.5" /> Remove

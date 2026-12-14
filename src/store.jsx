@@ -32,6 +32,9 @@ const empty = {
   deletedProductIds: [],
   productViews: {},
   productViewLogs: [],
+  wishlistByOwner: {},
+  compareIds: [],
+  productReviews: [],
   superadminConfigured: false,
 };
 
@@ -213,6 +216,7 @@ export function StoreProvider({ children }) {
           address,
           idCardDoc: account.idCardDoc,
           visitingCardDoc: account.visitingCardDoc,
+          verificationStatus: "pending",
           createdAt: new Date().toISOString(),
         };
         const supplier = {
@@ -223,7 +227,8 @@ export function StoreProvider({ children }) {
           district,
           tehsil,
           address,
-          verified: true,
+          verified: false,
+          verificationStatus: "pending",
           years: 1,
           rating: 5.0,
           responseRate: 98,
@@ -236,7 +241,7 @@ export function StoreProvider({ children }) {
           customSuppliers: [supplier, ...(current.customSuppliers || [])],
           user,
         }));
-        notify("Seller account created", "You can now list your wholesale products on store.pk.");
+        notify("Seller account created", "Verification is pending review — you can already list wholesale products.");
         return { ok: true, role };
       }
 
@@ -342,6 +347,51 @@ export function StoreProvider({ children }) {
       return { ok: true };
     }
 
+    function updateSellerVerification(userId, status, note = "") {
+      if (state.user?.role !== "superadmin") return { ok: false, error: "Unauthorized" };
+      if (!["approved", "rejected", "pending"].includes(status)) {
+        return { ok: false, error: "Invalid verification status." };
+      }
+      const trimmedNote = String(note ?? "").trim();
+      setState((current) => {
+        const target = (current.users || []).find((u) => u.id === userId);
+        const supplierId = target?.supplierId;
+        const users = (current.users || []).map((u) =>
+          u.id === userId
+            ? {
+                ...u,
+                verificationStatus: status,
+                verificationNote: trimmedNote,
+                verifiedAt: status === "approved" ? new Date().toISOString() : u.verifiedAt,
+              }
+            : u
+        );
+        const customSuppliers = (current.customSuppliers || []).map((s) =>
+          s.ownerUserId === userId || (supplierId && s.id === supplierId)
+            ? {
+                ...s,
+                verified: status === "approved",
+                verificationStatus: status,
+              }
+            : s
+        );
+        const updatedUser =
+          current.user?.id === userId
+            ? { ...current.user, verificationStatus: status, verificationNote: trimmedNote }
+            : current.user;
+        return { ...current, users, customSuppliers, user: updatedUser };
+      });
+      notify(
+        status === "approved"
+          ? "Seller verified"
+          : status === "rejected"
+            ? "Verification rejected"
+            : "Verification set to pending",
+        trimmedNote || "Seller verification badge updated."
+      );
+      return { ok: true };
+    }
+
     function upgradeToSeller({ companyName, district, tehsil, city, address, phone, idCardDoc, visitingCardDoc }) {
       if (!state.user) return { ok: false, error: "Please sign in first." };
       const trimmedCompany = String(companyName ?? "").trim();
@@ -377,6 +427,7 @@ export function StoreProvider({ children }) {
           address: trimmedAddress,
           idCardDoc,
           visitingCardDoc,
+          verificationStatus: "pending",
           upgradedToSellerAt: new Date().toISOString(),
         };
         const nextUsers = (current.users || []).map((u) => (u.id === current.user.id ? upgradedUser : u));
@@ -390,7 +441,8 @@ export function StoreProvider({ children }) {
           district: trimmedDistrict,
           tehsil: trimmedTehsil,
           address: trimmedAddress,
-          verified: true,
+          verified: false,
+          verificationStatus: "pending",
           years: 1,
           rating: 5.0,
           responseRate: 98,
@@ -409,7 +461,7 @@ export function StoreProvider({ children }) {
         };
       });
 
-      notify("Seller Account activated", "You can now list your wholesale products on store.pk.");
+      notify("Seller Account activated", "Verification is pending Superadmin review — you can list products right away.");
       return { ok: true, supplierId };
     }
 
@@ -509,25 +561,51 @@ export function StoreProvider({ children }) {
       return { ok: true };
     }
 
-    function addToCart(productId, quantity) {
+    function matchCartLine(line, userId, productId, options = {}) {
+      return (
+        line.userId === userId &&
+        line.productId === productId &&
+        Boolean(line.isSample) === Boolean(options.isSample) &&
+        String(line.variant || "") === String(options.variant || "")
+      );
+    }
+
+    function addToCart(productId, quantity, options = {}) {
       if (!state.user) return { ok: false, error: "Please sign in first" };
+      const isSample = Boolean(options.isSample);
+      const variant = String(options.variant || "").trim();
+      const oemNote = String(options.oemNote || "").trim();
       setState((current) => {
         if (!current.user) return current;
         const userId = current.user.id;
-        const existing = current.cart.find((line) => line.userId === userId && line.productId === productId);
+        const existing = current.cart.find((line) => matchCartLine(line, userId, productId, { isSample, variant }));
         const cart = existing
           ? current.cart.map((line) =>
-              line.userId === userId && line.productId === productId
-                ? { ...line, quantity: line.quantity + quantity }
+              matchCartLine(line, userId, productId, { isSample, variant })
+                ? {
+                    ...line,
+                    quantity: line.quantity + quantity,
+                    ...(oemNote ? { oemNote } : {}),
+                  }
                 : line
             )
-          : [...current.cart, { userId, productId, quantity }];
+          : [
+              ...current.cart,
+              {
+                userId,
+                productId,
+                quantity,
+                isSample,
+                variant,
+                oemNote,
+              },
+            ];
         return { ...current, cart };
       });
       return { ok: true };
     }
 
-    function setQty(productId, quantity) {
+    function setQty(productId, quantity, options = {}) {
       if (!state.user) return;
       setState((current) => {
         if (!current.user) return current;
@@ -535,20 +613,20 @@ export function StoreProvider({ children }) {
         return {
           ...current,
           cart: current.cart.map((line) =>
-            line.userId === userId && line.productId === productId ? { ...line, quantity: Math.max(1, quantity) } : line
+            matchCartLine(line, userId, productId, options) ? { ...line, quantity: Math.max(1, quantity) } : line
           ),
         };
       });
     }
 
-    function removeFromCart(productId) {
+    function removeFromCart(productId, options = {}) {
       if (!state.user) return;
       setState((current) => {
         if (!current.user) return current;
         const userId = current.user.id;
         return {
           ...current,
-          cart: current.cart.filter((line) => !(line.userId === userId && line.productId === productId)),
+          cart: current.cart.filter((line) => !matchCartLine(line, userId, productId, options)),
         };
       });
     }
@@ -593,21 +671,108 @@ export function StoreProvider({ children }) {
       return { ok: true, orderNumber };
     }
 
-    function sendMessage({ supplierId, productId, body }) {
+    function sendMessage({ supplierId, productId = null, body, sender = "buyer", userId = null }) {
       if (!state.user) return { ok: false, error: "Please sign in first" };
-      const text = body.trim();
+      const text = String(body ?? "").trim();
       if (!text) return { ok: false, error: "Message is empty" };
       if (text.length > 2000) return { ok: false, error: "Message is too long (max 2000 characters)" };
+
+      const isSellerReply = sender === "seller";
+      if (isSellerReply && state.user.role !== "seller" && state.user.role !== "superadmin") {
+        return { ok: false, error: "Only seller accounts can send seller replies." };
+      }
+      if (isSellerReply && !userId) {
+        return { ok: false, error: "Buyer thread not found." };
+      }
+
       const message = {
         id: crypto.randomUUID(),
-        userId: state.user.id,
-        supplierId,
+        userId: isSellerReply ? userId : state.user.id,
+        supplierId: supplierId || state.user.supplierId,
         productId: productId || null,
-        sender: "buyer",
+        sender: isSellerReply ? "seller" : "buyer",
+        senderName: state.user.companyName || state.user.fullName || state.user.email,
         body: text,
         createdAt: new Date().toISOString(),
       };
       setState((current) => ({ ...current, messages: [...current.messages, message] }));
+      return { ok: true };
+    }
+
+    function toggleWishlist(productId) {
+      if (!productId) return;
+      const ownerKey = state.user?.id || "guest";
+      let added = false;
+      setState((current) => {
+        const map = current.wishlistByOwner || {};
+        const prevList = Array.isArray(map[ownerKey]) ? map[ownerKey] : [];
+        const exists = prevList.includes(productId);
+        added = !exists;
+        const nextList = exists ? prevList.filter((id) => id !== productId) : [productId, ...prevList];
+        return {
+          ...current,
+          wishlistByOwner: {
+            ...map,
+            [ownerKey]: nextList,
+          },
+        };
+      });
+      notify(added ? "Saved to wishlist" : "Removed from wishlist");
+    }
+
+    function toggleCompare(productId) {
+      if (!productId) return;
+      const currentIds = Array.isArray(state.compareIds) ? state.compareIds : [];
+      if (!currentIds.includes(productId) && currentIds.length >= 4) {
+        notify("Compare limit reached", "You can compare up to 4 products side by side.");
+        return;
+      }
+      const exists = currentIds.includes(productId);
+      setState((current) => {
+        const ids = Array.isArray(current.compareIds) ? current.compareIds : [];
+        return {
+          ...current,
+          compareIds: exists ? ids.filter((id) => id !== productId) : [...ids, productId],
+        };
+      });
+      notify(exists ? "Removed from compare" : "Added to compare");
+    }
+
+    function clearCompare() {
+      setState((current) => ({ ...current, compareIds: [] }));
+    }
+
+    function addProductReview({ productId, rating, comment }) {
+      if (!state.user) return { ok: false, error: "Please sign in first." };
+      const parsedRating = Math.min(5, Math.max(1, Math.round(Number(rating) || 0)));
+      const trimmedComment = String(comment ?? "").trim();
+      if (!parsedRating) return { ok: false, error: "Select a star rating (1–5)." };
+      if (trimmedComment.length < 5) return { ok: false, error: "Write at least 5 characters for your review." };
+
+      const verifiedPurchase = (state.orders || []).some(
+        (order) =>
+          order.userId === state.user.id &&
+          order.status !== "cancelled" &&
+          (order.items || []).some((item) => item.productId === productId)
+      );
+
+      const review = {
+        id: crypto.randomUUID(),
+        productId,
+        userId: state.user.id,
+        authorName: state.user.companyName || state.user.fullName || state.user.email,
+        authorCity: state.user.city || "",
+        rating: parsedRating,
+        comment: trimmedComment,
+        verifiedPurchase,
+        createdAt: new Date().toISOString(),
+      };
+
+      setState((current) => ({
+        ...current,
+        productReviews: [review, ...(current.productReviews || [])],
+      }));
+      notify("Review posted", verifiedPurchase ? "Published with Verified Purchase badge." : "Thank you for your feedback.");
       return { ok: true };
     }
 
@@ -626,6 +791,7 @@ export function StoreProvider({ children }) {
         supplierId: rfq.supplierId || null,
         sellerUserId: rfq.sellerUserId || null,
         targetPrice: rfq.targetPrice || "",
+        attachment: rfq.attachment || null,
         status: "open",
         targetWindowHours: 24,
         maxWindowHours: QUOTE_MAX_HOURS,
@@ -822,6 +988,14 @@ export function StoreProvider({ children }) {
       const supplierId = state.user.supplierId || `seller-${state.user.id.slice(0, 8)}`;
       const slug = evaluation.seoSlug || "product";
       const id = `${slug.slice(0, 32)}-${crypto.randomUUID().slice(0, 6)}`;
+      const parsedVariants = Array.isArray(input.variants)
+        ? input.variants.map((v) => String(v).trim()).filter(Boolean)
+        : String(input.variants ?? "")
+            .split(",")
+            .map((v) => v.trim())
+            .filter(Boolean);
+      const parsedSamplePrice = Math.round(Number(input.samplePrice) || 0);
+      const oemAvailable = Boolean(input.oemAvailable);
 
       const product = {
         id,
@@ -838,6 +1012,9 @@ export function StoreProvider({ children }) {
         tiers,
         sold: 0,
         leadTimeDays,
+        variants: parsedVariants,
+        oemAvailable,
+        samplePrice: parsedSamplePrice > 0 ? parsedSamplePrice : null,
         seoScore: evaluation.score,
         seo: {
           keyword: String(input.seoKeyword ?? "").trim(),
@@ -851,7 +1028,8 @@ export function StoreProvider({ children }) {
           ...(input.material?.trim() ? { Material: input.material.trim() } : {}),
           ...(input.origin?.trim() ? { Origin: input.origin.trim() } : {}),
           ...(input.packaging?.trim() ? { Packaging: input.packaging.trim() } : {}),
-          Supplier: state.user.companyName || state.user.fullName || "Verified Wholesaler",
+          ...(oemAvailable ? { Customization: "OEM / Custom Logo Available" } : {}),
+          Supplier: state.user.companyName || state.user.fullName || "Wholesaler",
         },
         description,
         createdAt: new Date().toISOString(),
@@ -862,15 +1040,17 @@ export function StoreProvider({ children }) {
         const hasSupplier =
           existingSuppliers.some((s) => s.id === supplierId) ||
           catalogSuppliers.some((s) => s.id === supplierId);
+        const isApproved = current.user.role === "superadmin" || current.user.verificationStatus === "approved";
         const nextSuppliers = hasSupplier
           ? existingSuppliers
           : [
               {
                 id: supplierId,
                 ownerUserId: current.user.id,
-                name: current.user.companyName || current.user.fullName || "Verified Wholesaler",
+                name: current.user.companyName || current.user.fullName || "Wholesaler",
                 city: current.user.city || "Pakistan",
-                verified: true,
+                verified: isApproved,
+                verificationStatus: isApproved ? "approved" : current.user.verificationStatus || "pending",
                 years: 1,
                 rating: 5.0,
                 responseRate: 98,
@@ -1183,6 +1363,7 @@ export function StoreProvider({ children }) {
       hasAccount,
       resetPassword,
       updateUserRole,
+      updateSellerVerification,
       deleteUserAccount,
       upgradeToSeller,
       updateOrderStatus,
@@ -1192,6 +1373,10 @@ export function StoreProvider({ children }) {
       removeFromCart,
       placeOrder,
       sendMessage,
+      toggleWishlist,
+      toggleCompare,
+      clearCompare,
+      addProductReview,
       postRfq,
       submitSellerQuote,
       acceptSellerQuote,
@@ -1222,13 +1407,34 @@ export function StoreProvider({ children }) {
     [allSuppliers]
   );
 
+  const getProductRating = useCallback(
+    (productId) => {
+      const list = (state.productReviews || []).filter((r) => r.productId === productId);
+      if (list.length === 0) return null;
+      const avg = list.reduce((sum, r) => sum + (Number(r.rating) || 0), 0) / list.length;
+      return { average: Math.round(avg * 10) / 10, count: list.length };
+    },
+    [state.productReviews]
+  );
+
+  const wishlistOwnerKey = state.user?.id || "guest";
+  const wishlistIds = Array.isArray((state.wishlistByOwner || {})[wishlistOwnerKey])
+    ? state.wishlistByOwner[wishlistOwnerKey]
+    : [];
+  const compareIds = Array.isArray(state.compareIds) ? state.compareIds : [];
+  const productReviews = Array.isArray(state.productReviews) ? state.productReviews : [];
+
   const userCart = state.user ? state.cart.filter((line) => line.userId === state.user.id) : [];
   const value = {
     ...state,
     cart: userCart,
+    wishlistIds,
+    compareIds,
+    productReviews,
     allProducts,
     allSuppliers,
     getSupplierById,
+    getProductRating,
     ...api,
     recordProductView,
     toast,

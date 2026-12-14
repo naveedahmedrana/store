@@ -76,6 +76,7 @@ export default function AdminPage() {
     productViews = {},
     productViewLogs = [],
     updateUserRole,
+    updateSellerVerification,
     deleteUserAccount,
     updateOrderStatus,
     resetPassword,
@@ -372,7 +373,11 @@ export default function AdminPage() {
 
   const filteredUsers = users.filter((account) => {
     const role = account.role || "buyer";
-    if (userRoleFilter && role !== userRoleFilter) return false;
+    if (userRoleFilter === "pending_verification") {
+      if (role !== "seller" || (account.verificationStatus || "pending") !== "pending") return false;
+    } else if (userRoleFilter && role !== userRoleFilter) {
+      return false;
+    }
     const query = userSearch.trim().toLowerCase();
     if (query) {
       const haystack = `${account.companyName ?? ""} ${account.fullName ?? ""} ${account.email ?? ""} ${account.phone ?? ""} ${account.city ?? ""} ${account.district ?? ""} ${account.tehsil ?? ""}`.toLowerCase();
@@ -1082,6 +1087,10 @@ export default function AdminPage() {
                 { value: "", label: `All (${users.length})` },
                 { value: "buyer", label: `Buyers (${users.filter((u) => (u.role || "buyer") === "buyer").length})` },
                 { value: "seller", label: `Sellers (${users.filter((u) => u.role === "seller").length})` },
+                {
+                  value: "pending_verification",
+                  label: `Pending Verification (${users.filter((u) => u.role === "seller" && (u.verificationStatus || "pending") === "pending").length})`,
+                },
                 { value: "superadmin", label: `Superadmins (${users.filter((u) => u.role === "superadmin").length})` },
               ].map((opt) => (
                 <Button
@@ -1134,6 +1143,23 @@ export default function AdminPage() {
                             >
                               {role}
                             </span>
+                            {role === "seller" && (
+                              <span
+                                className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${
+                                  account.verificationStatus === "approved"
+                                    ? "bg-primary text-primary-foreground"
+                                    : account.verificationStatus === "rejected"
+                                      ? "bg-cta-soft text-destructive"
+                                      : "bg-cta-soft text-cta"
+                                }`}
+                              >
+                                {account.verificationStatus === "approved"
+                                  ? "Verified Seller"
+                                  : account.verificationStatus === "rejected"
+                                    ? "Rejected"
+                                    : "Pending Verification"}
+                              </span>
+                            )}
                           </div>
                           <p className="text-sm text-muted-foreground">
                             {account.email} {account.phone ? `· ${account.phone}` : ""}
@@ -1144,8 +1170,8 @@ export default function AdminPage() {
                           {account.address && (
                             <p className="text-xs text-muted-foreground">Address: {account.address}</p>
                           )}
-                          {(account.idCardDoc || account.visitingCardDoc) && (
-                            <div className="mt-2 flex flex-wrap gap-2">
+                          {(account.idCardDoc || account.visitingCardDoc || role === "seller") && (
+                            <div className="mt-2 flex flex-wrap items-center gap-2">
                               {account.idCardDoc && (
                                 <button
                                   type="button"
@@ -1163,6 +1189,27 @@ export default function AdminPage() {
                                 >
                                   <FileText className="size-3.5" /> Visiting Card: {account.visitingCardDoc.name}
                                 </button>
+                              )}
+                              {role === "seller" && account.verificationStatus !== "approved" && (
+                                <Button
+                                  type="button"
+                                  size="sm"
+                                  variant="default"
+                                  onClick={() => updateSellerVerification(account.id, "approved", "CNIC & Visiting Card verified by Superadmin.")}
+                                >
+                                  <BadgeCheck className="size-3.5" /> Approve Verification
+                                </Button>
+                              )}
+                              {role === "seller" && account.verificationStatus !== "rejected" && (
+                                <Button
+                                  type="button"
+                                  size="sm"
+                                  variant="outline"
+                                  className="text-destructive"
+                                  onClick={() => updateSellerVerification(account.id, "rejected", "Please re-upload clear CNIC & Visiting Card.")}
+                                >
+                                  Reject Verification
+                                </Button>
                               )}
                             </div>
                           )}
@@ -1770,6 +1817,15 @@ export default function AdminPage() {
                     {Array.isArray(rfq.quotes) ? ` · ${rfq.quotes.length} seller quote(s)` : ""}
                   </p>
                   {rfq.details && <p className="text-sm">{rfq.details}</p>}
+                  {rfq.attachment && (
+                    <button
+                      type="button"
+                      onClick={() => setPreviewDoc({ title: `${rfq.product || "RFQ"} — Buyer Attachment`, doc: rfq.attachment })}
+                      className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border bg-muted px-3 py-1 text-xs font-medium text-primary hover:border-primary"
+                    >
+                      <FileText className="size-3.5" /> Attachment: {rfq.attachment.name}
+                    </button>
+                  )}
                 </div>
               ))}
             </div>

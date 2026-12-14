@@ -15,9 +15,11 @@ import {
   Package,
   PackagePlus,
   Search,
+  Send,
   Sparkles,
   Store,
   Trash2,
+  TrendingUp,
   Truck,
   Users,
   X,
@@ -47,6 +49,9 @@ const initialProductForm = (defaultOrigin = "Pakistan") => ({
   leadTimeDays: "7",
   bulkMinQty: "",
   bulkPrice: "",
+  variants: "",
+  samplePrice: "",
+  oemAvailable: false,
   material: "",
   origin: defaultOrigin,
   packaging: "",
@@ -93,8 +98,11 @@ export default function SellPage() {
 
   const {
     user,
+    users = [],
     orders = [],
     rfqs = [],
+    messages = [],
+    productViews = {},
     allProducts,
     getSupplierById,
     applySupplier,
@@ -103,17 +111,26 @@ export default function SellPage() {
     deleteSellerProduct,
     submitSellerQuote,
     sellerUpdateOrderStatus,
+    sendMessage,
     notify,
   } = useStore();
   const isSeller = user && (user.role === "seller" || user.role === "superadmin");
 
   const tabParam = searchParams.get("tab");
   const activeTab =
-    tabParam === "quotes" || tabParam === "orders" || tabParam === "products" ? tabParam : "products";
+    tabParam === "quotes" ||
+    tabParam === "orders" ||
+    tabParam === "messages" ||
+    tabParam === "analytics" ||
+    tabParam === "products"
+      ? tabParam
+      : "products";
 
   const [quoteDrafts, setQuoteDrafts] = useState({});
   const [orderStatusFilter, setOrderStatusFilter] = useState("");
   const [orderNoteDrafts, setOrderNoteDrafts] = useState({});
+  const [activeThreadKey, setActiveThreadKey] = useState("");
+  const [inboxDraft, setInboxDraft] = useState("");
 
   const [productForm, setProductForm] = useState(() => initialProductForm(user?.city || "Pakistan"));
   const [productImages, setProductImages] = useState([]);
@@ -416,6 +433,98 @@ export default function SellPage() {
       });
     }
 
+    const sellerSupplier = user.supplierId ? getSupplierById(user.supplierId) : null;
+    const isVerifiedSeller =
+      user.role === "superadmin" || user.verificationStatus === "approved" || sellerSupplier?.verified;
+    const verificationStatus = isVerifiedSeller
+      ? "approved"
+      : user.verificationStatus || sellerSupplier?.verificationStatus || "pending";
+
+    const myMessages = messages.filter((msg) => {
+      if (user.role === "superadmin") return true;
+      return user.supplierId && msg.supplierId === user.supplierId;
+    });
+
+    const threadMap = new Map();
+    for (const msg of myMessages) {
+      const key = `${msg.userId}::${msg.supplierId}`;
+      const existing = threadMap.get(key);
+      const buyerAcc = users.find((u) => u.id === msg.userId);
+      const sup = getSupplierById(msg.supplierId);
+      if (!existing) {
+        threadMap.set(key, {
+          key,
+          userId: msg.userId,
+          supplierId: msg.supplierId,
+          buyerName: buyerAcc?.companyName || buyerAcc?.fullName || buyerAcc?.email || "Buyer",
+          buyerEmail: buyerAcc?.email || "",
+          buyerPhone: buyerAcc?.phone || "",
+          buyerCity: buyerAcc?.city || "",
+          supplierName: sup?.name || msg.supplierId,
+          messages: [msg],
+          lastMessage: msg,
+        });
+      } else {
+        existing.messages.push(msg);
+        existing.lastMessage = msg;
+      }
+    }
+    const inboxThreads = Array.from(threadMap.values()).sort(
+      (a, b) => new Date(b.lastMessage.createdAt).getTime() - new Date(a.lastMessage.createdAt).getTime()
+    );
+    const currentThread =
+      inboxThreads.find((t) => t.key === activeThreadKey) || inboxThreads[0] || null;
+
+    const myProductStats = myProducts.map((p) => {
+      let orderCount = 0;
+      let unitsSold = 0;
+      let revenue = 0;
+      for (const ord of sellerOrders) {
+        if (ord.status === "cancelled") continue;
+        for (const item of ord.matchingItems || []) {
+          if (item.productId === p.id) {
+            orderCount += 1;
+            unitsSold += item.quantity || 0;
+            revenue += item.lineTotal || 0;
+          }
+        }
+      }
+      return {
+        product: p,
+        views: productViews[p.id] || 0,
+        orderCount,
+        unitsSold,
+        revenue,
+      };
+    });
+    const totalSellerViews = myProductStats.reduce((s, x) => s + x.views, 0);
+    const activeSellerOrders = sellerOrders.filter((o) => o.status !== "cancelled");
+    const totalSellerRevenue = activeSellerOrders.reduce((s, o) => s + (o.sellerTotal || 0), 0);
+    const totalSellerUnits = activeSellerOrders.reduce(
+      (s, o) => s + (o.matchingItems || []).reduce((m, i) => m + (i.quantity || 0), 0),
+      0
+    );
+    const quotedRfqsCount = sellerQuotes.filter((r) =>
+      (r.quotes || []).some((q) => user.role === "superadmin" || q.sellerUserId === user.id)
+    ).length;
+
+    function handleSellerReply(event) {
+      event.preventDefault();
+      if (!currentThread || !inboxDraft.trim()) return;
+      const result = sendMessage({
+        supplierId: currentThread.supplierId,
+        userId: currentThread.userId,
+        sender: "seller",
+        body: inboxDraft,
+      });
+      if (!result.ok) {
+        notify("Couldn't send reply", result.error);
+        return;
+      }
+      setInboxDraft("");
+      notify("Reply sent", `Message sent to ${currentThread.buyerName}.`);
+    }
+
     const scoreBarColor = evaluation.seoPassed ? "bg-primary" : "bg-cta";
     const missingLineItems = evaluation.checks.filter((c) => !c.requiredOk || !c.idealOk);
 
@@ -428,10 +537,28 @@ export default function SellPage() {
               <span className="inline-flex items-center gap-1 rounded-full bg-primary-soft px-3 py-0.5 text-xs font-semibold text-primary">
                 <BadgeCheck className="size-3.5" /> Seller Account
               </span>
+              <span
+                className={`inline-flex items-center gap-1 rounded-full px-3 py-0.5 text-xs font-semibold ${
+                  verificationStatus === "approved"
+                    ? "bg-primary text-primary-foreground"
+                    : verificationStatus === "rejected"
+                      ? "bg-cta-soft text-destructive"
+                      : "bg-cta-soft text-cta"
+                }`}
+              >
+                {verificationStatus === "approved"
+                  ? "Verified Supplier"
+                  : verificationStatus === "rejected"
+                    ? "Verification Rejected"
+                    : "Pending Verification"}
+              </span>
             </div>
             <p className="text-sm text-muted-foreground">
               {user.email} {user.phone ? `· ${user.phone}` : ""} {user.city ? `· ${user.city}` : ""}
             </p>
+            {verificationStatus === "rejected" && user.verificationNote && (
+              <p className="text-xs text-destructive">Admin note: {user.verificationNote}</p>
+            )}
             {(user.idCardDoc || user.visitingCardDoc) && (
               <div className="flex flex-wrap gap-2 pt-1 text-xs">
                 {user.idCardDoc && (
@@ -456,7 +583,7 @@ export default function SellPage() {
           )}
         </section>
 
-        <section className="grid gap-4 md:grid-cols-3">
+        <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           <div
             role="button"
             tabIndex={0}
@@ -504,22 +631,46 @@ export default function SellPage() {
           <div
             role="button"
             tabIndex={0}
-            onClick={() => setSellerTab("products")}
+            onClick={() => setSellerTab("messages")}
             onKeyDown={(e) => {
               if (e.key === "Enter" || e.key === " ") {
                 e.preventDefault();
-                setSellerTab("products");
+                setSellerTab("messages");
               }
             }}
             className={`cursor-pointer rounded-xl border bg-card p-4 shadow-card transition-all hover:border-primary ${
-              activeTab === "products" ? "border-primary" : ""
+              activeTab === "messages" ? "border-primary" : ""
             }`}
           >
             <div className="flex items-center justify-between text-sm text-muted-foreground">
-              <span>Listed Wholesale Products</span>
-              <PackagePlus className="size-4 text-primary" />
+              <span>Buyer Messages Inbox</span>
+              <MessageSquare className="size-4 text-primary" />
             </div>
-            <p className="mt-1 font-display text-2xl font-bold tabular-nums">{myProducts.length}</p>
+            <p className="mt-1 font-display text-2xl font-bold tabular-nums">
+              {inboxThreads.length} <span className="text-xs font-normal text-muted-foreground">conversations</span>
+            </p>
+          </div>
+          <div
+            role="button"
+            tabIndex={0}
+            onClick={() => setSellerTab("analytics")}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" || e.key === " ") {
+                e.preventDefault();
+                setSellerTab("analytics");
+              }
+            }}
+            className={`cursor-pointer rounded-xl border bg-card p-4 shadow-card transition-all hover:border-primary ${
+              activeTab === "analytics" ? "border-primary" : ""
+            }`}
+          >
+            <div className="flex items-center justify-between text-sm text-muted-foreground">
+              <span>Store Revenue & Views</span>
+              <TrendingUp className="size-4 text-cta" />
+            </div>
+            <p className="mt-1 font-display text-2xl font-bold tabular-nums">
+              {formatRs(totalSellerRevenue)}
+            </p>
           </div>
         </section>
 
@@ -537,6 +688,20 @@ export default function SellPage() {
             onClick={() => setSellerTab("quotes")}
           >
             <FileText className="size-4" /> Quote Requests · 24–48h ({sellerQuotes.length})
+          </Button>
+          <Button
+            type="button"
+            variant={activeTab === "messages" ? "cta" : "outline"}
+            onClick={() => setSellerTab("messages")}
+          >
+            <MessageSquare className="size-4" /> Messages Inbox ({inboxThreads.length})
+          </Button>
+          <Button
+            type="button"
+            variant={activeTab === "analytics" ? "cta" : "outline"}
+            onClick={() => setSellerTab("analytics")}
+          >
+            <TrendingUp className="size-4" /> Analytics
           </Button>
           <Button
             type="button"
@@ -661,13 +826,30 @@ export default function SellPage() {
                       </div>
 
                       <ul className="divide-y rounded-lg border bg-card text-xs">
-                        {order.matchingItems.map((item) => (
-                          <li key={item.productId} className="flex flex-wrap items-center justify-between gap-3 px-4 py-2.5">
-                            <Link to={`/product/${item.productId}`} className="font-medium text-foreground hover:text-primary hover:underline">
-                              {item.title}
-                            </Link>
+                        {order.matchingItems.map((item, idx) => (
+                          <li key={`${item.productId}-${item.variant || ""}-${idx}`} className="flex flex-wrap items-center justify-between gap-3 px-4 py-2.5">
+                            <div className="min-w-0 flex-1 space-y-1">
+                              <div className="flex flex-wrap items-center gap-2">
+                                <Link to={`/product/${item.productId}`} className="font-medium text-foreground hover:text-primary hover:underline">
+                                  {item.title}
+                                </Link>
+                                {item.isSample && (
+                                  <span className="rounded-full bg-cta-soft px-2 py-0.5 text-[10px] font-semibold uppercase text-cta">
+                                    Sample
+                                  </span>
+                                )}
+                                {item.variant && (
+                                  <span className="rounded-full bg-primary-soft px-2 py-0.5 text-[10px] font-semibold text-primary">
+                                    {item.variant}
+                                  </span>
+                                )}
+                              </div>
+                              {item.oemNote && (
+                                <p className="text-[11px] text-muted-foreground">OEM / Custom note: {item.oemNote}</p>
+                              )}
+                            </div>
                             <span className="font-semibold tabular-nums">
-                              {item.quantity} {item.unit}s × {formatRs(item.unitPrice)} = {formatRs(item.lineTotal)}
+                              {item.quantity} {item.isSample ? "sample" : `${item.unit}s`} × {formatRs(item.unitPrice)} = {formatRs(item.lineTotal)}
                             </span>
                           </li>
                         ))}
@@ -828,6 +1010,24 @@ export default function SellPage() {
                             {rfq.buyerEmail ? ` · ${rfq.buyerEmail}` : ""}
                           </p>
                           {rfq.details && <p className="text-xs text-foreground">Notes: {rfq.details}</p>}
+                          {rfq.attachment && (
+                            <div className="flex flex-wrap items-center gap-2 pt-1">
+                              {rfq.attachment.dataUrl?.startsWith("data:image/") && (
+                                <img
+                                  src={rfq.attachment.dataUrl}
+                                  alt={rfq.attachment.name}
+                                  className="size-12 rounded-lg border object-cover"
+                                />
+                              )}
+                              <a
+                                href={rfq.attachment.dataUrl}
+                                download={rfq.attachment.name || "attachment"}
+                                className="inline-flex items-center gap-1 rounded-full border bg-muted px-2.5 py-1 text-xs font-medium text-primary hover:underline"
+                              >
+                                <FileText className="size-3.5" /> {rfq.attachment.name || "Attached spec"}
+                              </a>
+                            </div>
+                          )}
                         </div>
                         <span className="text-xs text-muted-foreground">
                           {new Date(rfq.createdAt).toLocaleString("en-GB", {
@@ -907,6 +1107,169 @@ export default function SellPage() {
                 })}
               </div>
             )}
+          </section>
+        )}
+
+        {activeTab === "messages" && (
+          <section className="space-y-4">
+            <div className="rounded-xl border bg-card p-4 shadow-card">
+              <h2 className="text-lg font-bold">Seller Messages Inbox</h2>
+              <p className="text-xs text-muted-foreground">
+                Reply directly to buyer inquiries about your products, MOQ, samples, and delivery timelines.
+              </p>
+            </div>
+
+            {inboxThreads.length === 0 ? (
+              <div className="rounded-2xl border bg-card p-8 text-center shadow-card">
+                <MessageSquare className="mx-auto size-10 text-muted-foreground" />
+                <p className="mt-2 font-semibold">No buyer messages yet</p>
+                <p className="mt-1 text-sm text-muted-foreground">
+                  When buyers click "Contact supplier" on your products or store page, their inquiries appear here.
+                </p>
+              </div>
+            ) : (
+              <div className="grid min-h-[520px] overflow-hidden rounded-2xl border bg-card shadow-card md:grid-cols-[280px_1fr]">
+                <aside className="border-b md:border-b-0 md:border-r">
+                  {inboxThreads.map((thread) => (
+                    <button
+                      key={thread.key}
+                      type="button"
+                      onClick={() => setActiveThreadKey(thread.key)}
+                      className={`flex w-full cursor-pointer items-center gap-3 border-b px-4 py-3 text-left ${
+                        currentThread?.key === thread.key ? "bg-primary-soft" : "hover:bg-muted"
+                      }`}
+                    >
+                      <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-primary-deep font-display font-bold text-primary-foreground">
+                        {thread.buyerName.charAt(0).toUpperCase()}
+                      </span>
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate text-sm font-semibold">{thread.buyerName}</span>
+                        <span className="block truncate text-xs text-muted-foreground">{thread.lastMessage.body}</span>
+                      </span>
+                    </button>
+                  ))}
+                </aside>
+                <div className="flex flex-col">
+                  {currentThread && (
+                    <header className="flex flex-wrap items-center justify-between gap-2 border-b px-5 py-3">
+                      <div>
+                        <p className="font-semibold">{currentThread.buyerName}</p>
+                        <p className="text-xs text-muted-foreground">
+                          {currentThread.buyerEmail}
+                          {currentThread.buyerPhone ? ` · ${currentThread.buyerPhone}` : ""}
+                          {currentThread.buyerCity ? ` · ${currentThread.buyerCity}` : ""}
+                        </p>
+                      </div>
+                      <span className="text-xs text-muted-foreground">{currentThread.messages.length} message(s)</span>
+                    </header>
+                  )}
+                  <div className="flex flex-1 flex-col gap-3 overflow-y-auto p-5">
+                    {currentThread?.messages.map((msg) => {
+                      const fromSeller = msg.sender === "seller" || msg.sender === "superadmin";
+                      const prod = msg.productId ? allProducts.find((p) => p.id === msg.productId) : null;
+                      return (
+                        <div
+                          key={msg.id}
+                          className={`max-w-[75%] rounded-2xl px-4 py-2.5 text-sm ${
+                            fromSeller ? "self-end bg-primary text-primary-foreground" : "self-start bg-muted"
+                          }`}
+                        >
+                          {msg.sender === "superadmin" && (
+                            <p className="mb-1 text-[10px] font-semibold uppercase">Superadmin</p>
+                          )}
+                          {prod && <p className="mb-1 text-xs opacity-75">Re: {prod.title}</p>}
+                          <p className="whitespace-pre-wrap">{msg.body}</p>
+                          <p className="mt-1 text-right text-[10px] opacity-60">
+                            {new Date(msg.createdAt).toLocaleString("en-GB", {
+                              day: "numeric",
+                              month: "short",
+                              hour: "2-digit",
+                              minute: "2-digit",
+                            })}
+                          </p>
+                        </div>
+                      );
+                    })}
+                  </div>
+                  {currentThread && (
+                    <form onSubmit={handleSellerReply} className="flex items-end gap-2 border-t p-3">
+                      <Textarea
+                        rows={2}
+                        value={inboxDraft}
+                        maxLength={2000}
+                        onChange={(e) => setInboxDraft(e.target.value)}
+                        placeholder={`Reply to ${currentThread.buyerName}…`}
+                        className="resize-none"
+                      />
+                      <Button type="submit" size="icon" aria-label="Send reply" disabled={!inboxDraft.trim()}>
+                        <Send />
+                      </Button>
+                    </form>
+                  )}
+                </div>
+              </div>
+            )}
+          </section>
+        )}
+
+        {activeTab === "analytics" && (
+          <section className="space-y-6">
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+              <div className="rounded-xl border bg-card p-5 shadow-card">
+                <p className="text-xs font-medium text-muted-foreground">Total Product Views</p>
+                <p className="mt-1 font-display text-3xl font-bold tabular-nums">{totalSellerViews}</p>
+              </div>
+              <div className="rounded-xl border bg-card p-5 shadow-card">
+                <p className="text-xs font-medium text-muted-foreground">Orders Received</p>
+                <p className="mt-1 font-display text-3xl font-bold tabular-nums">{activeSellerOrders.length}</p>
+              </div>
+              <div className="rounded-xl border bg-card p-5 shadow-card">
+                <p className="text-xs font-medium text-muted-foreground">Units Sold</p>
+                <p className="mt-1 font-display text-3xl font-bold tabular-nums">{totalSellerUnits.toLocaleString("en-PK")}</p>
+              </div>
+              <div className="rounded-xl border bg-card p-5 shadow-card">
+                <p className="text-xs font-medium text-muted-foreground">Quotes Submitted</p>
+                <p className="mt-1 font-display text-3xl font-bold tabular-nums">
+                  {quotedRfqsCount} <span className="text-xs font-normal text-muted-foreground">/ {sellerQuotes.length} RFQs</span>
+                </p>
+              </div>
+            </div>
+
+            <div className="rounded-2xl border bg-card shadow-card">
+              <header className="flex items-center justify-between border-b px-5 py-3">
+                <h2 className="font-semibold">Product Performance Breakdown ({myProductStats.length})</h2>
+                <span className="text-xs text-muted-foreground">Total Revenue: {formatRs(totalSellerRevenue)}</span>
+              </header>
+              {myProductStats.length === 0 ? (
+                <p className="p-8 text-center text-sm text-muted-foreground">
+                  List wholesale products to track views, orders, units sold, and revenue.
+                </p>
+              ) : (
+                <div className="divide-y">
+                  {myProductStats.map(({ product, views, orderCount, unitsSold, revenue }) => (
+                    <div key={product.id} className="flex flex-wrap items-center justify-between gap-4 px-5 py-3 text-sm">
+                      <div className="flex min-w-0 flex-1 items-center gap-3">
+                        <img src={product.image} alt={product.title} className="size-12 shrink-0 rounded-lg border object-cover" />
+                        <div className="min-w-0">
+                          <Link to={`/product/${product.id}`} className="block truncate font-semibold hover:text-primary hover:underline">
+                            {product.title}
+                          </Link>
+                          <p className="text-xs text-muted-foreground">
+                            MOQ {product.moq} {product.unit}s {product.seoScore != null ? `· SEO ${product.seoScore}/100` : ""}
+                          </p>
+                        </div>
+                      </div>
+                      <div className="flex flex-wrap items-center gap-4 text-xs tabular-nums">
+                        <span><strong>{views}</strong> views</span>
+                        <span><strong>{orderCount}</strong> orders</span>
+                        <span><strong>{unitsSold}</strong> units</span>
+                        <span className="font-display text-sm font-bold text-primary">{formatRs(revenue)}</span>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
           </section>
         )}
 
@@ -1170,6 +1533,38 @@ export default function SellPage() {
                     placeholder="Export cartons"
                   />
                 </Field>
+              </div>
+
+              <div className="grid gap-4 sm:grid-cols-2 rounded-xl border bg-muted p-4">
+                <Field label="Product Variants (optional, comma-separated)">
+                  <Input
+                    name="variants"
+                    value={productForm.variants}
+                    onChange={(e) => updateField("variants", e.target.value)}
+                    placeholder="e.g. Size 4, Size 5, White/Black"
+                  />
+                </Field>
+                <Field label="Sample Price (PKR, optional)">
+                  <Input
+                    name="samplePrice"
+                    type="number"
+                    min="1"
+                    value={productForm.samplePrice}
+                    onChange={(e) => updateField("samplePrice", e.target.value)}
+                    placeholder="e.g. 2800 for 1 sample"
+                  />
+                </Field>
+                <div className="sm:col-span-2">
+                  <label className="flex cursor-pointer items-center gap-2 text-xs font-semibold text-foreground">
+                    <input
+                      type="checkbox"
+                      checked={Boolean(productForm.oemAvailable)}
+                      onChange={(e) => updateField("oemAvailable", e.target.checked)}
+                      className="size-4"
+                    />
+                    OEM / Custom Logo & Packaging Available for Buyers
+                  </label>
+                </div>
               </div>
 
               <div className="space-y-4 rounded-xl border bg-muted p-4">

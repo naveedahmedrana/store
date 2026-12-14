@@ -1,9 +1,11 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import {
+  ArrowLeftRight,
   Building2,
   FileText,
   Globe,
+  Heart,
   LayoutGrid,
   LogOut,
   MessageSquare,
@@ -11,6 +13,7 @@ import {
   Search,
   ShieldCheck,
   ShoppingCart,
+  TrendingUp,
   User,
 } from "lucide-react";
 import { categories } from "../lib";
@@ -96,6 +99,12 @@ function AccountMenu({ user, onSignOut }) {
               <Link to="/sell?tab=quotes" className={item}>
                 <MessageSquare /> Quote Requests (24–48h)
               </Link>
+              <Link to="/sell?tab=messages" className={item}>
+                <MessageSquare /> Seller Messages Inbox
+              </Link>
+              <Link to="/sell?tab=analytics" className={item}>
+                <TrendingUp /> Seller Analytics
+              </Link>
               <Link to="/sell?tab=products" className={item}>
                 <PackagePlus /> List / Manage products
               </Link>
@@ -135,10 +144,14 @@ function FooterColumn({ title, children }) {
 }
 
 export default function Layout({ children }) {
-  const { user, cart, signOut, toast, dismissToast } = useStore();
+  const { user, cart, wishlistIds = [], compareIds = [], allProducts = [], clearCompare, signOut, toast, dismissToast } = useStore();
   const [query, setQuery] = useState("");
   const navigate = useNavigate();
   const count = user ? cart.length : 0;
+  const wishlistCount = wishlistIds.length;
+  const compareProducts = compareIds
+    .map((id) => allProducts.find((p) => p.id === id))
+    .filter(Boolean);
 
   function onSearch(event) {
     event.preventDefault();
@@ -183,6 +196,14 @@ export default function Layout({ children }) {
             </Button>
           </form>
           <nav className="flex items-center gap-4 text-xs font-medium text-muted-foreground md:gap-5">
+            <Link to="/wishlist" className="relative hidden flex-col items-center gap-1 hover:text-primary md:flex">
+              <Heart className="size-5" /> Saved
+              {wishlistCount > 0 && (
+                <span className="absolute -right-2 -top-1.5 flex size-4 items-center justify-center rounded-full bg-cta text-[10px] font-bold text-cta-foreground">
+                  {wishlistCount}
+                </span>
+              )}
+            </Link>
             <Link to="/messages" className="hidden flex-col items-center gap-1 hover:text-primary md:flex">
               <MessageSquare className="size-5" /> Messages
             </Link>
@@ -273,6 +294,32 @@ export default function Layout({ children }) {
           </div>
         </div>
       </footer>
+
+      {compareProducts.length > 0 && (
+        <div className="sticky bottom-0 z-40 border-t bg-card/95 py-3 shadow-card backdrop-blur">
+          <div className="container-page flex flex-wrap items-center justify-between gap-3">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-primary">
+                <ArrowLeftRight className="size-4" /> Comparing ({compareProducts.length}/4):
+              </span>
+              {compareProducts.map((item) => (
+                <span key={item.id} className="inline-flex items-center gap-1.5 rounded-full border bg-muted px-2.5 py-1 text-xs">
+                  <img src={item.image} alt={item.title} className="size-5 rounded-full object-cover" />
+                  <span className="max-w-xs truncate">{item.title}</span>
+                </span>
+              ))}
+            </div>
+            <div className="flex items-center gap-2">
+              <Button type="button" size="sm" variant="outline" onClick={clearCompare}>
+                Clear
+              </Button>
+              <Button asChild size="sm" variant="cta">
+                <Link to="/compare">Compare Now</Link>
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {toast && (
         <button
