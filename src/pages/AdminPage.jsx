@@ -16,6 +16,7 @@ import {
   Pencil,
   Phone,
   RefreshCw,
+  Send,
   ShieldCheck,
   Store,
   Trash2,
@@ -68,6 +69,7 @@ export default function AdminPage() {
     users,
     orders,
     rfqs,
+    messages = [],
     escalations = {},
     applications,
     allProducts,
@@ -85,6 +87,7 @@ export default function AdminPage() {
     updateEscalation,
     logEscalationContact,
     reopenWillingBuyerRfq,
+    sendMessage,
     notify,
   } = useStore();
   const [tab, setTab] = useState("top100");
@@ -111,6 +114,8 @@ export default function AdminPage() {
   const [willingFilter, setWillingFilter] = useState("willing");
   const [contactModal, setContactModal] = useState(null);
   const [onlyRegisteredViewers, setOnlyRegisteredViewers] = useState(false);
+  const [adminThreadKey, setAdminThreadKey] = useState("");
+  const [adminReplyDraft, setAdminReplyDraft] = useState("");
   const detailsRef = useRef(null);
   useDocumentTitle("Superadmin — store.pk");
 
@@ -642,6 +647,7 @@ export default function AdminPage() {
           { id: "views", label: `All Views & Viewers (${totalViews})` },
           { id: "users", label: `Users (${users.length})` },
           { id: "orders", label: `Orders (${orders.length})` },
+          { id: "messages", label: `Messages (${messages.length})` },
           { id: "rfqs", label: `RFQs (${rfqs.length})` },
           { id: "suppliers", label: `Suppliers (${applications.length})` },
         ].map((item) => (
@@ -1835,6 +1841,145 @@ export default function AdminPage() {
           )}
         </section>
       )}
+
+      {tab === "messages" && (() => {
+        const threadMap = new Map();
+        for (const msg of messages) {
+          const key = `${msg.userId}::${msg.supplierId}`;
+          const buyerAcc = users.find((u) => u.id === msg.userId);
+          const sup = getSupplierById(msg.supplierId);
+          const existing = threadMap.get(key);
+          if (!existing) {
+            threadMap.set(key, {
+              key,
+              userId: msg.userId,
+              supplierId: msg.supplierId,
+              buyerName: buyerAcc?.companyName || buyerAcc?.fullName || buyerAcc?.email || "Buyer",
+              buyerEmail: buyerAcc?.email || "",
+              supplierName: sup?.name || msg.supplierId,
+              messages: [msg],
+              lastMessage: msg,
+            });
+          } else {
+            existing.messages.push(msg);
+            existing.lastMessage = msg;
+          }
+        }
+        const threads = Array.from(threadMap.values()).sort(
+          (a, b) => new Date(b.lastMessage.createdAt).getTime() - new Date(a.lastMessage.createdAt).getTime()
+        );
+        const current = threads.find((t) => t.key === adminThreadKey) || threads[0] || null;
+
+        function handleAdminReply(event) {
+          event.preventDefault();
+          if (!current || !adminReplyDraft.trim()) return;
+          const result = sendMessage({
+            supplierId: current.supplierId,
+            userId: current.userId,
+            sender: "seller",
+            body: adminReplyDraft,
+          });
+          if (!result.ok) {
+            notify("Couldn't send reply", result.error);
+            return;
+          }
+          setAdminReplyDraft("");
+          notify("Reply sent", `Sent to ${current.buyerName} as ${current.supplierName}.`);
+        }
+
+        return (
+          <section className="space-y-4">
+            {threads.length === 0 ? (
+              <div className="rounded-2xl border bg-card p-8 text-center shadow-card">
+                <MessageSquare className="mx-auto size-10 text-muted-foreground" />
+                <p className="mt-2 font-semibold">No buyer messages yet</p>
+                <p className="mt-1 text-sm text-muted-foreground">
+                  When buyers click &quot;Chat Now&quot; on any product page, conversations appear here and in the seller&apos;s inbox.
+                </p>
+              </div>
+            ) : (
+              <div className="grid min-h-[520px] overflow-hidden rounded-2xl border bg-card shadow-card md:grid-cols-[280px_1fr]">
+                <aside className="border-b md:border-b-0 md:border-r">
+                  {threads.map((thread) => (
+                    <button
+                      key={thread.key}
+                      type="button"
+                      onClick={() => setAdminThreadKey(thread.key)}
+                      className={`flex w-full cursor-pointer items-center gap-3 border-b px-4 py-3 text-left ${
+                        current?.key === thread.key ? "bg-primary-soft" : "hover:bg-muted"
+                      }`}
+                    >
+                      <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-primary-deep font-display font-bold text-primary-foreground">
+                        {thread.buyerName.charAt(0).toUpperCase()}
+                      </span>
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate text-sm font-semibold">{thread.buyerName}</span>
+                        <span className="block truncate text-[11px] font-medium text-primary">
+                          To: {thread.supplierName}
+                        </span>
+                        <span className="block truncate text-xs text-muted-foreground">{thread.lastMessage.body}</span>
+                      </span>
+                    </button>
+                  ))}
+                </aside>
+                <div className="flex flex-col">
+                  {current && (
+                    <header className="flex flex-wrap items-center justify-between gap-2 border-b px-5 py-3">
+                      <div>
+                        <p className="font-semibold">
+                          {current.buyerName} → <span className="text-primary">{current.supplierName}</span>
+                        </p>
+                        <p className="text-xs text-muted-foreground">{current.buyerEmail}</p>
+                      </div>
+                      <span className="text-xs text-muted-foreground">{current.messages.length} message(s)</span>
+                    </header>
+                  )}
+                  <div className="flex flex-1 flex-col gap-3 overflow-y-auto p-5">
+                    {current?.messages.map((msg) => {
+                      const fromSeller = msg.sender === "seller" || msg.sender === "superadmin";
+                      const prod = msg.productId ? allProducts.find((p) => p.id === msg.productId) : null;
+                      return (
+                        <div
+                          key={msg.id}
+                          className={`max-w-[75%] rounded-2xl px-4 py-2.5 text-sm ${
+                            fromSeller ? "self-end bg-primary text-primary-foreground" : "self-start bg-muted"
+                          }`}
+                        >
+                          {prod && <p className="mb-1 text-xs opacity-75">Re: {prod.title}</p>}
+                          <p className="whitespace-pre-wrap">{msg.body}</p>
+                          <p className="mt-1 text-right text-[10px] opacity-60">
+                            {new Date(msg.createdAt).toLocaleString("en-GB", {
+                              day: "numeric",
+                              month: "short",
+                              hour: "2-digit",
+                              minute: "2-digit",
+                            })}
+                          </p>
+                        </div>
+                      );
+                    })}
+                  </div>
+                  {current && (
+                    <form onSubmit={handleAdminReply} className="flex items-end gap-2 border-t p-3">
+                      <Textarea
+                        rows={2}
+                        value={adminReplyDraft}
+                        maxLength={2000}
+                        onChange={(e) => setAdminReplyDraft(e.target.value)}
+                        placeholder={`Reply to ${current.buyerName} on behalf of ${current.supplierName}…`}
+                        className="resize-none"
+                      />
+                      <Button type="submit" size="icon" aria-label="Send reply" disabled={!adminReplyDraft.trim()}>
+                        <Send />
+                      </Button>
+                    </form>
+                  )}
+                </div>
+              </div>
+            )}
+          </section>
+        );
+      })()}
 
       {tab === "suppliers" && (
         <section className="rounded-xl border bg-card shadow-card">

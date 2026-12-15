@@ -3,24 +3,49 @@ import { clsx } from "clsx";
 import { twMerge } from "tailwind-merge";
 import {
   Apple,
+  Baby,
   Briefcase,
+  Car,
   Check,
   ChevronDown,
+  Circle,
   Gem,
+  Package,
+  Refrigerator,
   Shirt,
+  Smartphone,
   Sofa,
+  Sparkles,
   Stethoscope,
   Trophy,
-  Circle,
   Wheat,
+  Wrench,
   X,
+  Zap,
 } from "lucide-react";
 
 export function cn(...inputs) {
   return twMerge(clsx(inputs));
 }
 
-const icons = { Shirt, Trophy, Stethoscope, Wheat, Briefcase, Sofa, Gem, Apple };
+const icons = {
+  Apple,
+  Baby,
+  Briefcase,
+  Car,
+  Gem,
+  Package,
+  Refrigerator,
+  Shirt,
+  Smartphone,
+  Sofa,
+  Sparkles,
+  Stethoscope,
+  Trophy,
+  Wheat,
+  Wrench,
+  Zap,
+};
 
 export function CategoryIcon({ name, className }) {
   const Icon = icons[name] || Shirt;

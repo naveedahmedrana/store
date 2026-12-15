@@ -83,17 +83,14 @@ export default function ProductCard({ product }) {
             <del className="text-xs text-muted-foreground">{formatRs(product.regularPrice)}</del>
           )}
         </div>
-        <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
-          <span>
-            Min. order: {product.moq} {product.unit}s
-          </span>
-          {ratingInfo && (
+        {ratingInfo && (
+          <div className="flex flex-wrap items-center justify-end gap-2 text-xs text-muted-foreground">
             <span className="inline-flex items-center gap-1 font-medium text-foreground">
               <Star className="size-3.5 fill-current text-cta" />
               {ratingInfo.average} ({ratingInfo.count})
             </span>
-          )}
-        </div>
+          </div>
+        )}
         {supplier && (
           <p className="mt-auto flex items-center gap-1 pt-2 text-xs text-muted-foreground">
             {supplier.verified && <BadgeCheck className="size-3.5 shrink-0 text-verified" />}

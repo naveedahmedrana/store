@@ -42,6 +42,7 @@ import { useStore } from "../store";
 const initialProductForm = (defaultOrigin = "Pakistan") => ({
   title: "",
   category: "",
+  subcategory: "",
   unit: "piece",
   moq: "10",
   price: "",
@@ -1317,7 +1318,7 @@ export default function SellPage() {
                 />
               </Field>
 
-              <div className="grid gap-4 sm:grid-cols-2">
+              <div className="grid gap-4 sm:grid-cols-3">
                 <Field
                   label="Category *"
                   error={submitAttempted && !productForm.category ? "Select a category" : ""}
@@ -1325,13 +1326,30 @@ export default function SellPage() {
                   <select
                     name="category"
                     value={productForm.category}
-                    onChange={(e) => updateField("category", e.target.value)}
+                    onChange={(e) => {
+                      updateField("category", e.target.value);
+                      updateField("subcategory", "");
+                    }}
                     className="h-9 w-full rounded-md border border-input bg-transparent px-3 text-sm outline-none focus:border-primary"
                     required
                   >
                     <option value="">Select category</option>
                     {categories.map((cat) => (
                       <option key={cat.slug} value={cat.slug}>{cat.name}</option>
+                    ))}
+                  </select>
+                </Field>
+                <Field label="Subcategory (optional)">
+                  <select
+                    name="subcategory"
+                    value={productForm.subcategory || ""}
+                    onChange={(e) => updateField("subcategory", e.target.value)}
+                    disabled={!productForm.category}
+                    className="h-9 w-full rounded-md border border-input bg-transparent px-3 text-sm outline-none focus:border-primary disabled:opacity-50"
+                  >
+                    <option value="">All / General</option>
+                    {(categoryBySlug(productForm.category)?.subcategories || []).map((sub) => (
+                      <option key={sub.slug} value={sub.slug}>{sub.name}</option>
                     ))}
                   </select>
                 </Field>

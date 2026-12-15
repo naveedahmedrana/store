@@ -1,32 +1,78 @@
+import { useState } from "react";
 import { Link } from "react-router-dom";
 import { ArrowRight, BadgeCheck, ChevronRight, FileText, Headphones, ShieldCheck, Truck } from "lucide-react";
 import ProductCard from "../components/ProductCard";
 import { Button, CategoryIcon, useDocumentTitle } from "../components/ui";
-import { categories, hubs } from "../lib";
+import { categories, categoryBySlug, hubs } from "../lib";
 import { useStore } from "../store";
 
 export default function Home() {
   useDocumentTitle("store.pk — Wholesale from Pakistan's Manufacturers");
   const { allProducts, allSuppliers } = useStore();
+  const [hoveredCatSlug, setHoveredCatSlug] = useState("");
   const verified = allSuppliers.filter((supplier) => supplier.verified).slice(0, 4);
+  const hoveredCategory = hoveredCatSlug ? categoryBySlug(hoveredCatSlug) : null;
 
   return (
     <div className="container-page space-y-14 pt-6">
-      <section className="grid gap-4 lg:grid-cols-[240px_1fr_280px]">
-        <aside className="hidden rounded-xl border bg-card p-2 shadow-card lg:block">
-          <p className="px-3 py-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">Categories</p>
+      <section
+        className="relative grid gap-4 lg:grid-cols-[240px_1fr_280px]"
+        onMouseLeave={() => setHoveredCatSlug("")}
+      >
+        <aside className="hidden max-h-[420px] overflow-y-auto rounded-xl border bg-card p-2 shadow-card lg:block">
+          <p className="px-3 py-1.5 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+            Categories ({categories.length})
+          </p>
           {categories.map((category) => (
             <Link
               key={category.slug}
               to={`/products?category=${category.slug}`}
-              className="group flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm hover:bg-primary-soft hover:text-primary"
+              onMouseEnter={() => setHoveredCatSlug(category.slug)}
+              className={`group flex items-center gap-2.5 rounded-lg px-3 py-2 text-xs font-medium transition-colors ${
+                hoveredCatSlug === category.slug
+                  ? "bg-primary-soft text-primary"
+                  : "hover:bg-primary-soft hover:text-primary"
+              }`}
             >
-              <CategoryIcon name={category.icon} className="size-4 text-muted-foreground group-hover:text-primary" />
-              <span className="flex-1">{category.name}</span>
-              <ChevronRight className="size-4 opacity-0 group-hover:opacity-100" />
+              <CategoryIcon name={category.icon} className="size-4 shrink-0 text-muted-foreground group-hover:text-primary" />
+              <span className="min-w-0 flex-1 truncate">{category.name}</span>
+              <ChevronRight className="size-3.5 shrink-0 opacity-0 group-hover:opacity-100" />
             </Link>
           ))}
         </aside>
+
+        {hoveredCategory && (
+          <div className="absolute left-[248px] top-0 z-30 hidden max-h-[420px] w-full max-w-md overflow-y-auto rounded-xl border bg-card p-5 shadow-xl lg:block">
+            <div className="flex items-center justify-between gap-2 border-b pb-3">
+              <div className="flex items-center gap-2">
+                <span className="flex size-8 items-center justify-center rounded-lg bg-primary-soft text-primary">
+                  <CategoryIcon name={hoveredCategory.icon} className="size-4" />
+                </span>
+                <div>
+                  <p className="font-display text-sm font-bold text-foreground">{hoveredCategory.name}</p>
+                  <p className="text-[11px] text-muted-foreground">Hub: {hoveredCategory.hub}</p>
+                </div>
+              </div>
+              <Link
+                to={`/products?category=${hoveredCategory.slug}`}
+                className="text-xs font-semibold text-primary hover:underline"
+              >
+                View all →
+              </Link>
+            </div>
+            <div className="mt-3 grid grid-cols-2 gap-2">
+              {(hoveredCategory.subcategories || []).map((sub) => (
+                <Link
+                  key={sub.slug}
+                  to={`/products?category=${hoveredCategory.slug}&sub=${sub.slug}`}
+                  className="rounded-lg border bg-muted px-2.5 py-2 text-xs font-medium text-foreground transition-colors hover:border-primary hover:bg-primary-soft hover:text-primary"
+                >
+                  {sub.name}
+                </Link>
+              ))}
+            </div>
+          </div>
+        )}
 
         <div className="relative min-h-[380px] overflow-hidden rounded-xl">
           <img
@@ -82,14 +128,16 @@ export default function Home() {
             <Link
               key={category.slug}
               to={`/products?category=${category.slug}`}
-              className="group flex items-center gap-4 rounded-xl border bg-card p-4 shadow-card transition-all hover:border-primary hover:shadow-lift"
+              className="group flex items-center gap-3.5 rounded-xl border bg-card p-4 shadow-card transition-all hover:border-primary hover:shadow-lift"
             >
-              <span className="flex size-12 shrink-0 items-center justify-center rounded-full bg-primary-soft text-primary">
+              <span className="flex size-11 shrink-0 items-center justify-center rounded-full bg-primary-soft text-primary">
                 <CategoryIcon name={category.icon} className="size-5" />
               </span>
-              <span>
-                <span className="block text-sm font-semibold group-hover:text-primary">{category.name}</span>
-                <span className="text-xs text-muted-foreground">Hub: {category.hub}</span>
+              <span className="min-w-0">
+                <span className="block truncate text-sm font-semibold group-hover:text-primary">{category.name}</span>
+                <span className="block truncate text-xs text-muted-foreground">
+                  {category.hub} · {(category.subcategories || []).length} sub
+                </span>
               </span>
             </Link>
           ))}

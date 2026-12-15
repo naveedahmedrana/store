@@ -35,6 +35,9 @@ const empty = {
   wishlistByOwner: {},
   compareIds: [],
   productReviews: [],
+  productQuestions: [],
+  preferredShippingMethod: "standard",
+  preferredLocation: null,
   superadminConfigured: false,
 };
 
@@ -572,6 +575,7 @@ export function StoreProvider({ children }) {
 
     function addToCart(productId, quantity, options = {}) {
       if (!state.user) return { ok: false, error: "Please sign in first" };
+      const safeQty = Math.max(1, Math.floor(Number(quantity) || 1));
       const isSample = Boolean(options.isSample);
       const variant = String(options.variant || "").trim();
       const oemNote = String(options.oemNote || "").trim();
@@ -584,7 +588,7 @@ export function StoreProvider({ children }) {
               matchCartLine(line, userId, productId, { isSample, variant })
                 ? {
                     ...line,
-                    quantity: line.quantity + quantity,
+                    quantity: Math.max(1, line.quantity + safeQty),
                     ...(oemNote ? { oemNote } : {}),
                   }
                 : line
@@ -594,7 +598,7 @@ export function StoreProvider({ children }) {
               {
                 userId,
                 productId,
-                quantity,
+                quantity: safeQty,
                 isSample,
                 variant,
                 oemNote,
@@ -607,13 +611,14 @@ export function StoreProvider({ children }) {
 
     function setQty(productId, quantity, options = {}) {
       if (!state.user) return;
+      const safeQty = Math.max(1, Math.floor(Number(quantity) || 1));
       setState((current) => {
         if (!current.user) return current;
         const userId = current.user.id;
         return {
           ...current,
           cart: current.cart.map((line) =>
-            matchCartLine(line, userId, productId, options) ? { ...line, quantity: Math.max(1, quantity) } : line
+            matchCartLine(line, userId, productId, options) ? { ...line, quantity: safeQty } : line
           ),
         };
       });
@@ -667,6 +672,8 @@ export function StoreProvider({ children }) {
         deliveryCity: details.city,
         address: resolvedAddress,
         phone: details.phone,
+        altPhone: String(details.altPhone || "").trim(),
+        walletPhone: String(details.walletPhone || "").trim(),
         email: details.email || state.user.email || "",
         name: details.name,
         paymentMethod: details.payment,
@@ -685,6 +692,7 @@ export function StoreProvider({ children }) {
           ...current.user,
           fullName: details.name || current.user.fullName,
           phone: details.phone || current.user.phone,
+          altPhone: String(details.altPhone || "").trim() || current.user.altPhone || "",
           district: details.district || current.user.district,
           tehsil: details.tehsil || current.user.tehsil,
           city: details.city || current.user.city,
@@ -797,6 +805,80 @@ export function StoreProvider({ children }) {
       }));
       notify("Review posted", verifiedPurchase ? "Published with Verified Purchase badge." : "Thank you for your feedback.");
       return { ok: true };
+    }
+
+    function addProductQuestion({ productId, question }) {
+      if (!state.user) return { ok: false, error: "Please sign in first." };
+      const text = String(question ?? "").trim();
+      if (text.length < 4) return { ok: false, error: "Write a clear question (min 4 characters)." };
+      const entry = {
+        id: crypto.randomUUID(),
+        productId,
+        userId: state.user.id,
+        authorName: state.user.companyName || state.user.fullName || state.user.email,
+        question: text,
+        answer: "",
+        answeredBy: "",
+        answeredAt: null,
+        createdAt: new Date().toISOString(),
+      };
+      setState((current) => ({
+        ...current,
+        productQuestions: [entry, ...(current.productQuestions || [])],
+      }));
+      notify("Question posted", "The supplier will answer your question shortly.");
+      return { ok: true };
+    }
+
+    function answerProductQuestion({ questionId, answer }) {
+      if (!state.user || (state.user.role !== "seller" && state.user.role !== "superadmin")) {
+        return { ok: false, error: "Only sellers or Superadmin can answer questions." };
+      }
+      const text = String(answer ?? "").trim();
+      if (text.length < 2) return { ok: false, error: "Enter an answer." };
+      setState((current) => ({
+        ...current,
+        productQuestions: (current.productQuestions || []).map((q) =>
+          q.id === questionId
+            ? {
+                ...q,
+                answer: text,
+                answeredBy: current.user.companyName || current.user.fullName || "Seller",
+                answeredAt: new Date().toISOString(),
+              }
+            : q
+        ),
+      }));
+      notify("Answer published", "Your reply is now visible on the product page.");
+      return { ok: true };
+    }
+
+    function setPreferredDelivery({ shippingMethod, location } = {}) {
+      setState((current) => {
+        const nextMethod = shippingMethod || current.preferredShippingMethod || "standard";
+        const nextLoc = location ? { ...(current.preferredLocation || {}), ...location } : current.preferredLocation;
+        const nextUser =
+          current.user && location
+            ? {
+                ...current.user,
+                district: location.district ?? current.user.district,
+                tehsil: location.tehsil ?? current.user.tehsil,
+                city: location.city ?? current.user.city,
+                address: location.address ?? current.user.address,
+              }
+            : current.user;
+        const nextUsers =
+          nextUser && current.user
+            ? (current.users || []).map((u) => (u.id === current.user.id ? nextUser : u))
+            : current.users;
+        return {
+          ...current,
+          preferredShippingMethod: nextMethod,
+          preferredLocation: nextLoc,
+          user: nextUser,
+          users: nextUsers,
+        };
+      });
     }
 
     function postRfq(rfq) {
@@ -964,6 +1046,7 @@ export function StoreProvider({ children }) {
       }
       const title = String(input.title ?? "").trim();
       const category = String(input.category ?? "").trim();
+      const subcategory = String(input.subcategory ?? "").trim();
       const unit = String(input.unit ?? "piece").trim() || "piece";
       const moq = Math.max(1, Math.floor(Number(input.moq) || 1));
       const price = Math.round(Number(input.price) || 0);
@@ -1024,6 +1107,7 @@ export function StoreProvider({ children }) {
         id,
         title,
         category,
+        subcategory,
         image: rawImages[0],
         images: rawImages.slice(0, 8),
         regularPrice: price,
@@ -1400,6 +1484,9 @@ export function StoreProvider({ children }) {
       toggleCompare,
       clearCompare,
       addProductReview,
+      addProductQuestion,
+      answerProductQuestion,
+      setPreferredDelivery,
       postRfq,
       submitSellerQuote,
       acceptSellerQuote,
@@ -1446,6 +1533,7 @@ export function StoreProvider({ children }) {
     : [];
   const compareIds = Array.isArray(state.compareIds) ? state.compareIds : [];
   const productReviews = Array.isArray(state.productReviews) ? state.productReviews : [];
+  const productQuestions = Array.isArray(state.productQuestions) ? state.productQuestions : [];
 
   const userCart = state.user ? state.cart.filter((line) => line.userId === state.user.id) : [];
   const value = {
@@ -1454,6 +1542,9 @@ export function StoreProvider({ children }) {
     wishlistIds,
     compareIds,
     productReviews,
+    productQuestions,
+    preferredShippingMethod: state.preferredShippingMethod || "standard",
+    preferredLocation: state.preferredLocation || null,
     allProducts,
     allSuppliers,
     getSupplierById,

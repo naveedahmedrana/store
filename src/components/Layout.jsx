@@ -3,6 +3,8 @@ import { Link, useLocation, useNavigate } from "react-router-dom";
 import {
   ArrowLeftRight,
   Building2,
+  ChevronDown,
+  ChevronRight,
   FileText,
   Globe,
   Heart,
@@ -15,10 +17,11 @@ import {
   ShoppingCart,
   TrendingUp,
   User,
+  X,
 } from "lucide-react";
-import { categories } from "../lib";
+import { categories, categoryBySlug } from "../lib";
 import { useStore } from "../store";
-import { Button } from "./ui";
+import { Button, CategoryIcon } from "./ui";
 
 function Logo({ inverted = false }) {
   return (
@@ -146,6 +149,10 @@ function FooterColumn({ title, children }) {
 export default function Layout({ children }) {
   const { user, cart, wishlistIds = [], compareIds = [], allProducts = [], clearCompare, signOut, toast, dismissToast } = useStore();
   const [query, setQuery] = useState("");
+  const [catMenuOpen, setCatMenuOpen] = useState(false);
+  const [activeCatSlug, setActiveCatSlug] = useState(categories[0]?.slug || "electronics");
+  const catMenuRef = useRef(null);
+  const location = useLocation();
   const navigate = useNavigate();
   const count = user ? cart.length : 0;
   const wishlistCount = wishlistIds.length;
@@ -153,10 +160,61 @@ export default function Layout({ children }) {
     .map((id) => allProducts.find((p) => p.id === id))
     .filter(Boolean);
 
+  const activeCategory = categoryBySlug(activeCatSlug) || categories[0];
+
+  const headerCategories = [
+    { slug: "electronics", label: "Electronics", cls: "hidden md:flex" },
+    { slug: "electrical", label: "Electrical & Solar", cls: "hidden md:flex" },
+    { slug: "appliances", label: "Appliances", cls: "hidden md:flex" },
+    { slug: "textiles", label: "Textiles & Apparel", cls: "hidden lg:flex" },
+    { slug: "leather", label: "Leather & Shoes", cls: "hidden lg:flex" },
+    { slug: "sports", label: "Sports Goods", cls: "hidden xl:flex" },
+  ];
+
+  useEffect(() => {
+    setCatMenuOpen(false);
+  }, [location.pathname, location.search]);
+
+  useEffect(() => {
+    if (!catMenuOpen) return undefined;
+    const onDocClick = (event) => {
+      if (catMenuRef.current && !catMenuRef.current.contains(event.target)) {
+        setCatMenuOpen(false);
+      }
+    };
+    const onKeyDown = (event) => {
+      if (event.key === "Escape") setCatMenuOpen(false);
+    };
+    document.addEventListener("mousedown", onDocClick);
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", onDocClick);
+      document.removeEventListener("keydown", onKeyDown);
+    };
+  }, [catMenuOpen]);
+
   function onSearch(event) {
     event.preventDefault();
     const q = query.trim();
     navigate(q ? `/products?q=${encodeURIComponent(q)}` : "/products");
+  }
+
+  function handleAllCategoriesClick(event) {
+    if (event.metaKey || event.ctrlKey || event.shiftKey) return;
+    event.preventDefault();
+    setCatMenuOpen((prev) => !prev);
+  }
+
+  function handleHeaderCategoryClick(event, slug) {
+    if (event.metaKey || event.ctrlKey || event.shiftKey) return;
+    event.preventDefault();
+    if (catMenuOpen && activeCatSlug === slug) {
+      setCatMenuOpen(false);
+      navigate(`/products?category=${slug}`);
+      return;
+    }
+    setActiveCatSlug(slug);
+    setCatMenuOpen(true);
   }
 
   const footerLink = "hover:text-primary-foreground";
@@ -187,7 +245,7 @@ export default function Layout({ children }) {
             <input
               value={query}
               onChange={(event) => setQuery(event.target.value)}
-              placeholder="Search footballs, basmati rice, bed sheets…"
+              placeholder="Search electronics, solar inverters, textiles, rice…"
               aria-label="Search products"
               className="h-11 min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-muted-foreground"
             />
@@ -228,33 +286,147 @@ export default function Layout({ children }) {
           </nav>
         </div>
 
-        <div className="container-page flex h-11 items-center gap-6 overflow-x-auto text-sm font-medium">
-          <Link to="/products" className="flex shrink-0 items-center gap-2 text-foreground hover:text-primary">
-            <LayoutGrid className="size-4" /> All categories
+        <div
+          ref={catMenuRef}
+          className="container-page relative flex h-11 items-center gap-5 border-t text-sm font-medium"
+        >
+          <Link
+            to="/products"
+            onClick={handleAllCategoriesClick}
+            aria-expanded={catMenuOpen}
+            className="flex shrink-0 items-center gap-1.5 whitespace-nowrap font-semibold text-foreground hover:text-primary"
+          >
+            <LayoutGrid className="size-4 text-primary" />
+            <span>All categories</span>
+            <ChevronDown className={`size-3.5 transition-transform ${catMenuOpen ? "rotate-180 text-primary" : ""}`} />
           </Link>
-          {categories.slice(0, 5).map((category) => (
-            <Link
-              key={category.slug}
-              to={`/products?category=${category.slug}`}
-              className="hidden shrink-0 text-muted-foreground hover:text-primary md:block"
-            >
-              {category.name}
-            </Link>
-          ))}
-          <div className="ml-auto flex shrink-0 items-center gap-6">
+
+          <div className="flex min-w-0 flex-1 items-center gap-5 overflow-hidden">
+            {headerCategories.map((item) => {
+              const isSelected = catMenuOpen && activeCatSlug === item.slug;
+              return (
+                <Link
+                  key={item.slug}
+                  to={`/products?category=${item.slug}`}
+                  onClick={(event) => handleHeaderCategoryClick(event, item.slug)}
+                  className={`${item.cls} shrink-0 items-center gap-1 whitespace-nowrap transition-colors hover:text-primary ${
+                    isSelected ? "font-semibold text-primary" : "text-muted-foreground"
+                  }`}
+                >
+                  <span>{item.label}</span>
+                  <ChevronDown className={`size-3 transition-transform ${isSelected ? "rotate-180" : ""}`} />
+                </Link>
+              );
+            })}
+          </div>
+
+          <div className="ml-auto flex shrink-0 items-center gap-5">
             <Link
               to="/trade-assurance"
-              className="hidden items-center gap-1.5 text-muted-foreground hover:text-primary xl:flex"
+              className="hidden items-center gap-1.5 whitespace-nowrap text-muted-foreground hover:text-primary xl:flex"
             >
               <ShieldCheck className="size-4 text-primary" /> Trade Assurance
             </Link>
-            <Link to="/sell" className="hidden text-muted-foreground hover:text-primary lg:block">
+            <Link to="/sell" className="hidden whitespace-nowrap text-muted-foreground hover:text-primary lg:block">
               {user?.role === "seller" ? "Seller products" : user?.role === "buyer" ? "Become a Seller" : "Sell on store.pk"}
             </Link>
-            <Link to="/rfq" className="text-cta hover:underline">
+            <Link to="/rfq" className="whitespace-nowrap text-cta hover:underline">
               Request for Quotation
             </Link>
           </div>
+
+          {catMenuOpen && (
+            <div className="absolute left-0 top-full z-50 mt-1 w-full max-w-3xl overflow-hidden rounded-xl border bg-card shadow-xl">
+              <div className="flex items-center justify-between gap-3 border-b bg-muted px-4 py-2.5 text-xs">
+                <span className="font-semibold text-foreground">
+                  Browse Categories ({categories.length}) &amp; Subcategories
+                </span>
+                <div className="flex items-center gap-3">
+                  <Link
+                    to="/products"
+                    onClick={() => setCatMenuOpen(false)}
+                    className="font-semibold text-primary hover:underline"
+                  >
+                    All products →
+                  </Link>
+                  <button
+                    type="button"
+                    aria-label="Close categories menu"
+                    onClick={() => setCatMenuOpen(false)}
+                    className="flex size-6 cursor-pointer items-center justify-center rounded-full border bg-card text-muted-foreground hover:text-foreground"
+                  >
+                    <X className="size-3.5" />
+                  </button>
+                </div>
+              </div>
+
+              <div className="grid max-h-[70vh] overflow-y-auto md:grid-cols-[240px_1fr]">
+                <div className="border-b bg-muted p-2 md:max-h-[420px] md:overflow-y-auto md:border-b-0 md:border-r">
+                  {categories.map((cat) => {
+                    const isActive = activeCategory?.slug === cat.slug;
+                    return (
+                      <button
+                        key={cat.slug}
+                        type="button"
+                        onMouseEnter={() => setActiveCatSlug(cat.slug)}
+                        onClick={() => setActiveCatSlug(cat.slug)}
+                        className={`flex w-full cursor-pointer items-center gap-2.5 rounded-lg px-3 py-2 text-left text-xs transition-colors ${
+                          isActive
+                            ? "bg-card font-semibold text-primary shadow-card"
+                            : "text-foreground hover:bg-card hover:text-primary"
+                        }`}
+                      >
+                        <CategoryIcon name={cat.icon} className="size-4 shrink-0" />
+                        <span className="flex-1 truncate">{cat.name}</span>
+                        <ChevronRight className="size-3.5 shrink-0 opacity-60" />
+                      </button>
+                    );
+                  })}
+                </div>
+
+                <div className="space-y-4 bg-card p-5 md:max-h-[420px] md:overflow-y-auto">
+                  {activeCategory && (
+                    <>
+                      <div className="flex flex-wrap items-center justify-between gap-2 border-b pb-3">
+                        <div className="flex items-center gap-2.5">
+                          <span className="flex size-9 items-center justify-center rounded-lg bg-primary-soft text-primary">
+                            <CategoryIcon name={activeCategory.icon} className="size-5" />
+                          </span>
+                          <div>
+                            <h3 className="font-display text-sm font-bold text-foreground">{activeCategory.name}</h3>
+                            <p className="text-[11px] text-muted-foreground">
+                              Hub: {activeCategory.hub} · {(activeCategory.subcategories || []).length} Subcategories
+                            </p>
+                          </div>
+                        </div>
+                        <Link
+                          to={`/products?category=${activeCategory.slug}`}
+                          onClick={() => setCatMenuOpen(false)}
+                          className="text-xs font-semibold text-primary hover:underline"
+                        >
+                          View all →
+                        </Link>
+                      </div>
+
+                      <div className="grid gap-2 sm:grid-cols-2">
+                        {(activeCategory.subcategories || []).map((sub) => (
+                          <Link
+                            key={sub.slug}
+                            to={`/products?category=${activeCategory.slug}&sub=${sub.slug}`}
+                            onClick={() => setCatMenuOpen(false)}
+                            className="group flex items-center justify-between gap-2 rounded-lg border bg-muted px-3 py-2.5 text-xs font-medium text-foreground transition-colors hover:border-primary hover:bg-primary-soft hover:text-primary"
+                          >
+                            <span className="truncate">{sub.name}</span>
+                            <ChevronRight className="size-3.5 shrink-0 opacity-60 group-hover:translate-x-0.5" />
+                          </Link>
+                        ))}
+                      </div>
+                    </>
+                  )}
+                </div>
+              </div>
+            </div>
+          )}
         </div>
       </header>
 
@@ -269,11 +441,14 @@ export default function Layout({ children }) {
             </p>
           </div>
           <FooterColumn title="Categories">
-            {categories.slice(0, 5).map((category) => (
+            {categories.slice(0, 6).map((category) => (
               <Link key={category.slug} to={`/products?category=${category.slug}`} className={footerLink}>
                 {category.name}
               </Link>
             ))}
+            <Link to="/products" className={footerLink}>
+              All {categories.length} categories →
+            </Link>
           </FooterColumn>
           <FooterColumn title="Buy on store.pk">
             <Link to="/rfq" className={footerLink}>Request for Quotation</Link>

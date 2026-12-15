@@ -3,13 +3,14 @@ import { Link, useSearchParams } from "react-router-dom";
 import { SearchX, SlidersHorizontal } from "lucide-react";
 import ProductCard from "../components/ProductCard";
 import { CategoryIcon, Input, useDocumentTitle } from "../components/ui";
-import { categories, categoryBySlug, filterProducts } from "../lib";
+import { categories, categoryBySlug, filterProducts, subcategoryBySlug } from "../lib";
 import { useStore } from "../store";
 
 export default function Products() {
   const [params, setParams] = useSearchParams();
   const { allProducts, allSuppliers } = useStore();
   const category = params.get("category") || "";
+  const sub = params.get("sub") || "";
   const q = params.get("q") || "";
 
   const [minPrice, setMinPrice] = useState("");
@@ -29,6 +30,7 @@ export default function Products() {
 
   const results = filterProducts(allProducts, allSuppliers, {
     category,
+    sub,
     q,
     minPrice,
     maxPrice,
@@ -39,8 +41,13 @@ export default function Products() {
   });
 
   const active = category ? categoryBySlug(category) : null;
-  const title = q ? `Results for “${q}”` : active?.name ?? "All products";
-  const hasFilters = Boolean(q || category || minPrice || maxPrice || maxMoq || city || verifiedOnly || sort !== "default");
+  const activeSub = category && sub ? subcategoryBySlug(category, sub) : null;
+  const title = q
+    ? `Results for “${q}”`
+    : activeSub
+      ? `${active?.name ?? ""} — ${activeSub.name}`
+      : active?.name ?? "All products";
+  const hasFilters = Boolean(q || category || sub || minPrice || maxPrice || maxMoq || city || verifiedOnly || sort !== "default");
   useDocumentTitle(`${title} — store.pk`);
 
   function clearAll() {
@@ -50,24 +57,47 @@ export default function Products() {
     setCity("");
     setVerifiedOnly(false);
     setSort("default");
-    if (q || category) setParams({});
+    if (q || category || sub) setParams({});
   }
 
   return (
     <div className="container-page grid gap-8 pt-8 lg:grid-cols-[240px_1fr]">
       <aside className="space-y-6">
         <div className="space-y-1">
-          <p className="px-3 pb-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">Categories</p>
+          <p className="px-3 pb-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+            Categories ({categories.length})
+          </p>
           <FilterLink active={!category} to={q ? `/products?q=${encodeURIComponent(q)}` : "/products"} label="All categories" />
-          {categories.map((item) => (
-            <FilterLink
-              key={item.slug}
-              active={category === item.slug}
-              to={`/products?category=${item.slug}${q ? `&q=${encodeURIComponent(q)}` : ""}`}
-              label={item.name}
-              icon={item.icon}
-            />
-          ))}
+          {categories.map((item) => {
+            const isSelected = category === item.slug;
+            return (
+              <div key={item.slug} className="space-y-0.5">
+                <FilterLink
+                  active={isSelected && !sub}
+                  to={`/products?category=${item.slug}${q ? `&q=${encodeURIComponent(q)}` : ""}`}
+                  label={item.name}
+                  icon={item.icon}
+                />
+                {isSelected && (item.subcategories || []).length > 0 && (
+                  <div className="space-y-0.5 pl-6">
+                    {item.subcategories.map((subItem) => (
+                      <Link
+                        key={subItem.slug}
+                        to={`/products?category=${item.slug}&sub=${subItem.slug}${q ? `&q=${encodeURIComponent(q)}` : ""}`}
+                        className={`block rounded-md px-2.5 py-1.5 text-xs transition-colors ${
+                          sub === subItem.slug
+                            ? "bg-primary-soft font-semibold text-primary"
+                            : "text-muted-foreground hover:bg-muted hover:text-foreground"
+                        }`}
+                      >
+                        {subItem.name}
+                      </Link>
+                    ))}
+                  </div>
+                )}
+              </div>
+            );
+          })}
         </div>
 
         <div className="space-y-4 rounded-xl border bg-card p-4 shadow-card">
@@ -179,6 +209,35 @@ export default function Products() {
             )}
           </div>
         </div>
+
+        {active && (active.subcategories || []).length > 0 && (
+          <div className="flex flex-wrap items-center gap-2">
+            <Link
+              to={`/products?category=${active.slug}${q ? `&q=${encodeURIComponent(q)}` : ""}`}
+              className={`rounded-full border px-3 py-1 text-xs font-medium transition-colors ${
+                !sub
+                  ? "border-primary bg-primary text-primary-foreground"
+                  : "bg-card text-muted-foreground hover:border-primary hover:text-primary"
+              }`}
+            >
+              All {active.name}
+            </Link>
+            {active.subcategories.map((subItem) => (
+              <Link
+                key={subItem.slug}
+                to={`/products?category=${active.slug}&sub=${subItem.slug}${q ? `&q=${encodeURIComponent(q)}` : ""}`}
+                className={`rounded-full border px-3 py-1 text-xs font-medium transition-colors ${
+                  sub === subItem.slug
+                    ? "border-primary bg-primary text-primary-foreground"
+                    : "bg-card text-muted-foreground hover:border-primary hover:text-primary"
+                }`}
+              >
+                {subItem.name}
+              </Link>
+            ))}
+          </div>
+        )}
+
         {results.length > 0 ? (
           <div className="grid grid-cols-2 gap-4 md:grid-cols-3 xl:grid-cols-4">
             {results.map((product) => (

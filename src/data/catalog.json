@@ -4,22 +4,23 @@
       "id": "match-football-size-5",
       "title": "Hand-Stitched PU Leather Match Football, Size 5, Custom Logo",
       "category": "sports",
+      "subcategory": "team-sports",
       "image": "/assets/football.jpg",
       "supplierId": "sialkot-sports",
       "unit": "piece",
-      "moq": 100,
+      "moq": 1,
       "tiers": [
         {
           "price": 1450,
-          "minQty": 100
+          "minQty": 1
         },
         {
           "price": 1280,
-          "minQty": 500
+          "minQty": 50
         },
         {
           "price": 1120,
-          "minQty": 2000
+          "minQty": 200
         }
       ],
       "sold": 12400,
@@ -33,25 +34,125 @@
       "description": "Match-grade footballs hand-stitched in Sialkot. Suitable for clubs, academies and promotional orders, with your logo printed on two panels."
     },
     {
-      "id": "surgical-instrument-set",
-      "title": "Stainless Steel Basic Surgical Instrument Set, 12 Pieces, CE Marked",
-      "category": "medical",
-      "image": "/assets/surgical-set.jpg",
-      "supplierId": "indus-surgical",
+      "id": "wireless-earbuds-smartwatch-combo",
+      "title": "ANC Wireless Earbuds & AMOLED Smartwatch Wholesale Bundle, Type-C",
+      "category": "electronics",
+      "subcategory": "audio-headphones",
+      "image": "/assets/electronics-earbuds.jpg",
+      "supplierId": "lahore-tech-hub",
       "unit": "set",
-      "moq": 20,
+      "moq": 1,
       "tiers": [
         {
-          "price": 8900,
+          "price": 4850,
+          "minQty": 1
+        },
+        {
+          "price": 4300,
           "minQty": 20
         },
         {
-          "price": 7800,
+          "price": 3890,
           "minQty": 100
+        }
+      ],
+      "sold": 6420,
+      "leadTimeDays": 5,
+      "specs": {
+        "Bluetooth": "5.3 Dual Pairing",
+        "Battery": "Up to 32h playback",
+        "Display": "1.96\" AMOLED Watch",
+        "Warranty": "6 months replacement"
+      },
+      "description": "Fast-moving consumer electronics bundle featuring active noise-cancelling TWS earbuds and a calling smartwatch. Ideal for mobile shops and e-commerce resellers."
+    },
+    {
+      "id": "hybrid-solar-inverter-5kw",
+      "title": "5.5kW Hybrid MPPT Solar Inverter with Copper Power Cable & Breaker Kit",
+      "category": "electrical",
+      "subcategory": "solar-panels-inverters",
+      "image": "/assets/electrical-inverter.jpg",
+      "supplierId": "pak-power-electrical",
+      "unit": "set",
+      "moq": 1,
+      "tiers": [
+        {
+          "price": 118500,
+          "minQty": 1
+        },
+        {
+          "price": 112000,
+          "minQty": 5
+        },
+        {
+          "price": 105500,
+          "minQty": 20
+        }
+      ],
+      "sold": 1840,
+      "leadTimeDays": 4,
+      "specs": {
+        "Capacity": "5.5kW / 48V Pure Sine",
+        "MPPT Range": "120–450V DC",
+        "Includes": "10m 6mm DC cable & DC breaker",
+        "Protection": "Overload, surge & anti-islanding"
+      },
+      "description": "Heavy-duty hybrid solar inverter engineered for Pakistani summer grid fluctuations. Supports battery-less operation, net metering and dual AC output."
+    },
+    {
+      "id": "stainless-air-fryer-kettle",
+      "title": "Digital Stainless Steel Air Fryer 6.5L & Electric Kettle Combo",
+      "category": "appliances",
+      "subcategory": "kitchen-small-appliances",
+      "image": "/assets/appliance-fryer.jpg",
+      "supplierId": "gujranwala-appliances",
+      "unit": "set",
+      "moq": 1,
+      "tiers": [
+        {
+          "price": 19500,
+          "minQty": 1
+        },
+        {
+          "price": 17800,
+          "minQty": 10
+        },
+        {
+          "price": 16200,
+          "minQty": 50
+        }
+      ],
+      "sold": 3290,
+      "leadTimeDays": 6,
+      "specs": {
+        "Air Fryer": "6.5L touch digital, 1700W",
+        "Kettle": "1.7L 304 stainless steel",
+        "Voltage": "220–240V / 50Hz",
+        "Warranty": "1 year motor & heating"
+      },
+      "description": "Energy-efficient kitchen appliance combo manufactured for home retail and wholesale distributors across Pakistan."
+    },
+    {
+      "id": "surgical-instrument-set",
+      "title": "Stainless Steel Basic Surgical Instrument Set, 12 Pieces, CE Marked",
+      "category": "medical",
+      "subcategory": "surgical-instruments",
+      "image": "/assets/surgical-set.jpg",
+      "supplierId": "indus-surgical",
+      "unit": "set",
+      "moq": 1,
+      "tiers": [
+        {
+          "price": 8900,
+          "minQty": 1
+        },
+        {
+          "price": 7800,
+          "minQty": 25
         },
         {
           "price": 6950,
-          "minQty": 500
+          "minQty": 100
         }
       ],
       "sold": 3150,
@@ -68,22 +169,23 @@
       "id": "himalayan-salt-lamp",
       "title": "Natural Himalayan Pink Salt Lamp 2–3 kg with Wooden Base",
       "category": "minerals",
+      "subcategory": "himalayan-salt",
       "image": "/assets/salt-lamp.jpg",
       "supplierId": "khewra-salt",
       "unit": "piece",
-      "moq": 50,
+      "moq": 1,
       "tiers": [
         {
           "price": 1650,
-          "minQty": 50
+          "minQty": 1
         },
         {
           "price": 1390,
-          "minQty": 300
+          "minQty": 50
         },
         {
           "price": 1190,
-          "minQty": 1000
+          "minQty": 300
         }
       ],
       "sold": 8700,
@@ -100,22 +202,23 @@
       "id": "super-kernel-basmati",
       "title": "Super Kernel Basmati Rice, Extra Long Grain, 25 kg Bag",
       "category": "food",
+      "subcategory": "basmati-rice",
       "image": "/assets/basmati-rice.jpg",
       "supplierId": "punjab-rice",
       "unit": "bag",
-      "moq": 40,
+      "moq": 1,
       "tiers": [
         {
           "price": 9800,
-          "minQty": 40
+          "minQty": 1
         },
         {
           "price": 9200,
-          "minQty": 400
+          "minQty": 40
         },
         {
           "price": 8650,
-          "minQty": 2000
+          "minQty": 200
         }
       ],
       "sold": 21600,
@@ -132,22 +235,23 @@
       "id": "leather-biker-jacket",
       "title": "Men's Genuine Sheepskin Leather Biker Jacket, OEM Available",
       "category": "leather",
+      "subcategory": "leather-jackets",
       "image": "/assets/leather-jacket.jpg",
       "supplierId": "lahore-leather",
       "unit": "piece",
-      "moq": 30,
+      "moq": 1,
       "tiers": [
         {
           "price": 18500,
-          "minQty": 30
+          "minQty": 1
         },
         {
           "price": 16200,
-          "minQty": 150
+          "minQty": 25
         },
         {
           "price": 14800,
-          "minQty": 500
+          "minQty": 100
         }
       ],
       "sold": 1980,
@@ -164,22 +268,23 @@
       "id": "cotton-bedsheet-set",
       "title": "300 Thread Count Cotton Bed Sheet Set, King Size, Export Quality",
       "category": "textiles",
+      "subcategory": "bedding-sheets",
       "image": "/assets/bedsheets.jpg",
       "supplierId": "faisal-textile",
       "unit": "set",
-      "moq": 200,
+      "moq": 1,
       "tiers": [
         {
           "price": 3400,
-          "minQty": 200
+          "minQty": 1
         },
         {
           "price": 2950,
-          "minQty": 1000
+          "minQty": 50
         },
         {
           "price": 2600,
-          "minQty": 5000
+          "minQty": 300
         }
       ],
       "sold": 46300,
@@ -196,22 +301,23 @@
       "id": "english-willow-cricket-bat",
       "title": "Grade 1 English Willow Cricket Bat, Full Size, Handmade",
       "category": "sports",
+      "subcategory": "cricket-gear",
       "image": "/assets/cricket-bat.jpg",
       "supplierId": "sialkot-sports",
       "unit": "piece",
-      "moq": 25,
+      "moq": 1,
       "tiers": [
         {
           "price": 14500,
-          "minQty": 25
+          "minQty": 1
         },
         {
           "price": 12900,
-          "minQty": 100
+          "minQty": 25
         },
         {
           "price": 11600,
-          "minQty": 300
+          "minQty": 100
         }
       ],
       "sold": 4120,
@@ -228,22 +334,23 @@
       "id": "hand-knotted-wool-rug",
       "title": "Hand-Knotted Afghan Wool Rug 4×6 ft, Traditional Pattern",
       "category": "home-decor",
+      "subcategory": "rugs-carpets",
       "image": "/assets/wool-rug.jpg",
       "supplierId": "karachi-rugs",
       "unit": "piece",
-      "moq": 5,
+      "moq": 1,
       "tiers": [
         {
           "price": 42000,
-          "minQty": 5
+          "minQty": 1
         },
         {
           "price": 38500,
-          "minQty": 20
+          "minQty": 10
         },
         {
           "price": 35000,
-          "minQty": 50
+          "minQty": 30
         }
       ],
       "sold": 640,
@@ -260,22 +367,23 @@
       "id": "sindhri-mango-export",
       "title": "Fresh Sindhri Mangoes, Export Grade, 5 kg Carton",
       "category": "agriculture",
+      "subcategory": "fresh-fruits",
       "image": "/assets/mangoes.jpg",
       "supplierId": "multan-fresh",
       "unit": "carton",
-      "moq": 100,
+      "moq": 1,
       "tiers": [
         {
           "price": 2400,
-          "minQty": 100
+          "minQty": 1
         },
         {
           "price": 2150,
-          "minQty": 1000
+          "minQty": 50
         },
         {
           "price": 1950,
-          "minQty": 5000
+          "minQty": 250
         }
       ],
       "sold": 15800,
@@ -287,6 +395,171 @@
         "Treatment": "Hot water treated"
       },
       "description": "Seasonal mangoes from Sindh and southern Punjab, graded and packed for air and sea freight."
+    },
+    {
+      "id": "industrial-drill-wrench-kit",
+      "title": "20V Brushless Cordless Drill & 46-Piece Chrome Vanadium Tool Kit",
+      "category": "machinery",
+      "subcategory": "power-tools-drills",
+      "image": "/assets/machinery-tools.jpg",
+      "supplierId": "gujranwala-appliances",
+      "unit": "kit",
+      "moq": 1,
+      "tiers": [
+        {
+          "price": 16800,
+          "minQty": 1
+        },
+        {
+          "price": 14900,
+          "minQty": 10
+        },
+        {
+          "price": 13400,
+          "minQty": 50
+        }
+      ],
+      "sold": 2840,
+      "leadTimeDays": 7,
+      "specs": {
+        "Battery": "20V Li-Ion 4.0Ah",
+        "Torque": "65 Nm, 2-speed chuck",
+        "Tools": "Ratchet, sockets & combination spanners",
+        "Case": "Heavy-duty blow-molded box"
+      },
+      "description": "Complete workshop and construction power tool kit built for hardware stores, technicians and factory maintenance teams."
+    },
+    {
+      "id": "organic-skincare-serum-bundle",
+      "title": "Vitamin C Serum, Hyaluronic Gel & Herbal Hair Oil Private Label Set",
+      "category": "beauty",
+      "subcategory": "skincare-serums",
+      "image": "/assets/beauty-skincare.jpg",
+      "supplierId": "karachi-botanicals",
+      "unit": "set",
+      "moq": 1,
+      "tiers": [
+        {
+          "price": 2950,
+          "minQty": 1
+        },
+        {
+          "price": 2450,
+          "minQty": 30
+        },
+        {
+          "price": 2100,
+          "minQty": 150
+        }
+      ],
+      "sold": 5190,
+      "leadTimeDays": 6,
+      "specs": {
+        "Packaging": "Amber & frosted UV glass",
+        "Formula": "Paraben-free, dermatologically tested",
+        "OEM": "Custom brand label available",
+        "Shelf Life": "24 months"
+      },
+      "description": "Fast-growing beauty & personal care kit ready for salons, pharmacies and Daraz/social e-commerce stores."
+    },
+    {
+      "id": "motorcycle-helmet-brake-kit",
+      "title": "DOT Full-Face Motorcycle Helmet, Alloy Brake Disc & LED Headlight Kit",
+      "category": "automotive",
+      "subcategory": "helmets-riding-gear",
+      "image": "/assets/automotive-parts.jpg",
+      "supplierId": "karachi-auto-works",
+      "unit": "set",
+      "moq": 1,
+      "tiers": [
+        {
+          "price": 8400,
+          "minQty": 1
+        },
+        {
+          "price": 7500,
+          "minQty": 15
+        },
+        {
+          "price": 6800,
+          "minQty": 60
+        }
+      ],
+      "sold": 3740,
+      "leadTimeDays": 5,
+      "specs": {
+        "Shell": "Impact-resistant ABS + EPS",
+        "Visor": "Anti-scratch clear visor",
+        "Headlight": "H4 6000K high-lumen LED",
+        "Compatibility": "70cc, 125cc & 150cc bikes"
+      },
+      "description": "High-demand motorcycle safety and spare parts bundle supplied directly to auto markets in Lahore, Karachi and Rawalpindi."
+    },
+    {
+      "id": "kraft-shipping-boxes-mailers",
+      "title": "5-Ply Corrugated Shipping Cartons, Kraft Mailers & BOPP Tape Pack",
+      "category": "packaging",
+      "subcategory": "corrugated-cartons",
+      "image": "/assets/packaging-boxes.jpg",
+      "supplierId": "karachi-pack-print",
+      "unit": "bundle",
+      "moq": 1,
+      "tiers": [
+        {
+          "price": 3200,
+          "minQty": 1
+        },
+        {
+          "price": 2750,
+          "minQty": 25
+        },
+        {
+          "price": 2400,
+          "minQty": 100
+        }
+      ],
+      "sold": 11200,
+      "leadTimeDays": 4,
+      "specs": {
+        "Board": "5-ply kraft corrugated",
+        "Pack Size": "20 boxes + 25 mailers + 2 tapes",
+        "Custom Print": "1–4 colour brand logo",
+        "Strength": "Export & courier grade"
+      },
+      "description": "Ready-to-ship e-commerce packaging bundle for Daraz sellers, brands and courier fulfillment warehouses."
+    },
+    {
+      "id": "wooden-learning-blocks-baby-set",
+      "title": "Montessori Wooden ABC Blocks, Toy Train & Organic Cotton Baby Romper Set",
+      "category": "baby-toys",
+      "subcategory": "educational-wooden-toys",
+      "image": "/assets/baby-toys.jpg",
+      "supplierId": "lahore-kids-craft",
+      "unit": "set",
+      "moq": 1,
+      "tiers": [
+        {
+          "price": 2650,
+          "minQty": 1
+        },
+        {
+          "price": 2250,
+          "minQty": 20
+        },
+        {
+          "price": 1950,
+          "minQty": 100
+        }
+      ],
+      "sold": 4560,
+      "leadTimeDays": 7,
+      "specs": {
+        "Toy Material": "Smooth beechwood, non-toxic paint",
+        "Apparel": "100% combed cotton romper",
+        "Age Group": "6 months – 4 years",
+        "Safety": "EN71 smooth rounded edges"
+      },
+      "description": "Safe, colorful baby apparel and wooden educational toy gift pack tailored for baby boutiques and department stores."
     }
   ],
   "suppliers": [
@@ -361,6 +634,69 @@
       "verified": true,
       "responseRate": 96,
       "rating": 4.8
+    },
+    {
+      "id": "lahore-tech-hub",
+      "name": "Hall Road Tech Distributors",
+      "city": "Lahore",
+      "years": 10,
+      "verified": true,
+      "responseRate": 95,
+      "rating": 4.8
+    },
+    {
+      "id": "pak-power-electrical",
+      "name": "PakPower Solar & Electricals",
+      "city": "Lahore",
+      "years": 15,
+      "verified": true,
+      "responseRate": 96,
+      "rating": 4.9
+    },
+    {
+      "id": "gujranwala-appliances",
+      "name": "Gujranwala Engineering & Appliances",
+      "city": "Gujranwala",
+      "years": 19,
+      "verified": true,
+      "responseRate": 93,
+      "rating": 4.7
+    },
+    {
+      "id": "karachi-botanicals",
+      "name": "Indus Care & Botanicals",
+      "city": "Karachi",
+      "years": 8,
+      "verified": true,
+      "responseRate": 91,
+      "rating": 4.6
+    },
+    {
+      "id": "karachi-auto-works",
+      "name": "Karachi Auto & Riding Co.",
+      "city": "Karachi",
+      "years": 13,
+      "verified": true,
+      "responseRate": 92,
+      "rating": 4.7
+    },
+    {
+      "id": "karachi-pack-print",
+      "name": "Sindh Corrugated Packaging",
+      "city": "Karachi",
+      "years": 12,
+      "verified": true,
+      "responseRate": 95,
+      "rating": 4.8
+    },
+    {
+      "id": "lahore-kids-craft",
+      "name": "Lahore Baby & Craft Studio",
+      "city": "Lahore",
+      "years": 6,
+      "verified": true,
+      "responseRate": 90,
+      "rating": 4.6
     }
   ]
 }

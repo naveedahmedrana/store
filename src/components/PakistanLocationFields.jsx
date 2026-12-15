@@ -1,5 +1,5 @@
 import { ALL_PAKISTAN_CITIES, PAKISTAN_LOCATIONS, getCitiesForDistrict, getTehsilsForDistrict } from "../data/pakistanLocations";
-import { Input, Label } from "./ui";
+import { Label, Textarea } from "./ui";
 
 const selectClass =
   "flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50";
@@ -132,14 +132,16 @@ export default function PakistanLocationFields({
           {addressLabel}
           {addressRequired ? " *" : " (optional for Self Pick)"}
         </Label>
-        <Input
+        <Textarea
           id={`${idPrefix}-address`}
           name="address"
+          rows={3}
           value={address}
           onChange={(event) => onAddressChange(event.target.value)}
           placeholder={addressPlaceholder}
           required={addressRequired}
         />
+        <p className="text-[11px] text-muted-foreground">Type complete address — unlimited characters allowed.</p>
         {errors.address && <p className="text-xs text-destructive">{errors.address}</p>}
       </div>
     </div>

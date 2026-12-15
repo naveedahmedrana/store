@@ -278,6 +278,12 @@ export function OrdersPage() {
                     <span className="text-muted-foreground">
                       {payments.find((method) => method.id === order.paymentMethod)?.label ?? order.paymentMethod}
                     </span>
+                    {order.phone && (
+                      <span className="text-muted-foreground">
+                        Mob: {order.phone}
+                        {order.altPhone ? ` · Alt: ${order.altPhone}` : ""}
+                      </span>
+                    )}
                     <div className="ml-auto flex flex-wrap items-center gap-2">
                       {orderSla && (
                         <span className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-semibold ${slaToneClass[orderSla.tone]}`}>
@@ -708,9 +714,9 @@ export function ComparePage() {
                 ))}
               </tr>
               <tr>
-                <td className="p-4 font-semibold text-muted-foreground">Min. Order (MOQ)</td>
+                <td className="p-4 font-semibold text-muted-foreground">Unit</td>
                 {items.map((p) => (
-                  <td key={p.id} className="p-4">{p.moq} {p.unit}s</td>
+                  <td key={p.id} className="p-4 capitalize">{p.unit}</td>
                 ))}
               </tr>
               <tr>

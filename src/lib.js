@@ -4,21 +4,240 @@ export const products = catalog.products;
 export const suppliers = catalog.suppliers;
 
 export const categories = [
-  { slug: "textiles", name: "Textiles & Apparel", icon: "Shirt", hub: "Faisalabad" },
-  { slug: "sports", name: "Sports Goods", icon: "Trophy", hub: "Sialkot" },
-  { slug: "medical", name: "Surgical & Medical", icon: "Stethoscope", hub: "Sialkot" },
-  { slug: "food", name: "Rice & Food", icon: "Wheat", hub: "Gujranwala" },
-  { slug: "leather", name: "Leather Products", icon: "Briefcase", hub: "Lahore" },
-  { slug: "home-decor", name: "Carpets & Home Decor", icon: "Sofa", hub: "Lahore" },
-  { slug: "minerals", name: "Himalayan Salt & Minerals", icon: "Gem", hub: "Khewra" },
-  { slug: "agriculture", name: "Fresh Fruit & Agriculture", icon: "Apple", hub: "Multan" },
+  {
+    slug: "electronics",
+    name: "Consumer Electronics",
+    icon: "Smartphone",
+    hub: "Lahore / Karachi",
+    subcategories: [
+      { slug: "smartphones-tablets", name: "Smartphones & Tablets" },
+      { slug: "laptops-computers", name: "Laptops & Computers" },
+      { slug: "audio-headphones", name: "Audio, Earbuds & Speakers" },
+      { slug: "smartwatches-wearables", name: "Smartwatches & Wearables" },
+      { slug: "cameras-cctv-drones", name: "Cameras, CCTV & Drones" },
+      { slug: "mobile-chargers-cables", name: "Power Banks, Chargers & Cables" },
+      { slug: "gaming-consoles", name: "Gaming & Accessories" },
+      { slug: "printers-networking", name: "Printers, Routers & Networking" },
+    ],
+  },
+  {
+    slug: "electrical",
+    name: "Electrical & Solar Energy",
+    icon: "Zap",
+    hub: "Lahore / Gujranwala",
+    subcategories: [
+      { slug: "solar-panels-inverters", name: "Solar Panels & Inverters" },
+      { slug: "batteries-ups", name: "Batteries & UPS Systems" },
+      { slug: "wires-cables", name: "Wires, Cables & Connectors" },
+      { slug: "switches-breakers", name: "Switches, Breakers & Sockets" },
+      { slug: "led-lights-fixtures", name: "LED Lights & Commercial Fixtures" },
+      { slug: "generators-motors", name: "Generators & Electric Motors" },
+      { slug: "stabilizers-meters", name: "Voltage Stabilizers & Meters" },
+    ],
+  },
+  {
+    slug: "appliances",
+    name: "Home & Kitchen Appliances",
+    icon: "Refrigerator",
+    hub: "Gujranwala / Lahore",
+    subcategories: [
+      { slug: "ac-fans-cooling", name: "Air Conditioners, Coolers & Fans" },
+      { slug: "fridges-freezers", name: "Refrigerators & Deep Freezers" },
+      { slug: "washing-machines", name: "Washing Machines & Dryers" },
+      { slug: "tv-smart-displays", name: "LED TVs & Smart Displays" },
+      { slug: "kitchen-small-appliances", name: "Air Fryers, Blenders & Kettles" },
+      { slug: "dispensers-geysers", name: "Water Dispensers, Heaters & Geysers" },
+      { slug: "irons-vacuums", name: "Irons & Vacuum Cleaners" },
+    ],
+  },
+  {
+    slug: "textiles",
+    name: "Textiles & Apparel",
+    icon: "Shirt",
+    hub: "Faisalabad",
+    subcategories: [
+      { slug: "mens-clothing", name: "Men's Clothing, Kurta & Shirts" },
+      { slug: "womens-suits", name: "Women's Unstitched & Ready-to-Wear" },
+      { slug: "bedding-sheets", name: "Bed Sheets, Comforters & Bedding" },
+      { slug: "towels-bath-curtains", name: "Towels, Bath Linen & Curtains" },
+      { slug: "yarn-raw-fabrics", name: "Cotton Yarn & Wholesale Fabrics" },
+      { slug: "workwear-uniforms", name: "Uniforms, Hoodies & Workwear" },
+      { slug: "shawls-scarves", name: "Shawls, Scarves & Hijabs" },
+    ],
+  },
+  {
+    slug: "leather",
+    name: "Leather, Bags & Footwear",
+    icon: "Briefcase",
+    hub: "Lahore / Sialkot",
+    subcategories: [
+      { slug: "leather-jackets", name: "Leather Jackets & Outerwear" },
+      { slug: "mens-womens-shoes", name: "Men's & Women's Footwear" },
+      { slug: "handbags-wallets", name: "Handbags, Wallets & Belts" },
+      { slug: "backpacks-luggage", name: "Backpacks & Travel Luggage" },
+      { slug: "safety-gloves", name: "Industrial & Riding Leather Gloves" },
+      { slug: "saddlery-accessories", name: "Saddlery & Leather Goods" },
+    ],
+  },
+  {
+    slug: "sports",
+    name: "Sports & Outdoor",
+    icon: "Trophy",
+    hub: "Sialkot",
+    subcategories: [
+      { slug: "team-sports", name: "Footballs & Team Sports" },
+      { slug: "cricket-gear", name: "Cricket Bats, Balls & Gear" },
+      { slug: "sportswear-gym", name: "Sportswear & Gym Apparel" },
+      { slug: "fitness-equipment", name: "Fitness & Exercise Equipment" },
+      { slug: "boxing-martial-arts", name: "Boxing & Martial Arts Gear" },
+      { slug: "camping-cycling", name: "Camping, Hiking & Cycling" },
+    ],
+  },
+  {
+    slug: "medical",
+    name: "Surgical, Health & Medical",
+    icon: "Stethoscope",
+    hub: "Sialkot",
+    subcategories: [
+      { slug: "surgical-instruments", name: "Surgical & Operation Instruments" },
+      { slug: "dental-orthopedic", name: "Dental & Orthopedic Tools" },
+      { slug: "diagnostic-monitors", name: "BP Monitors, Thermometers & Diagnostics" },
+      { slug: "hospital-ppe", name: "Hospital Consumables, Masks & PPE" },
+      { slug: "first-aid-rehab", name: "First Aid & Rehabilitation" },
+      { slug: "lab-equipment", name: "Laboratory Glassware & Supplies" },
+    ],
+  },
+  {
+    slug: "beauty",
+    name: "Beauty & Personal Care",
+    icon: "Sparkles",
+    hub: "Karachi / Lahore",
+    subcategories: [
+      { slug: "skincare-serums", name: "Skincare, Creams & Serums" },
+      { slug: "makeup-cosmetics", name: "Makeup & Cosmetics" },
+      { slug: "hair-care-oils", name: "Hair Care, Shampoos & Herbal Oils" },
+      { slug: "perfumes-fragrances", name: "Perfumes, Attar & Fragrances" },
+      { slug: "grooming-trimmers", name: "Trimmers, Shavers & Grooming" },
+      { slug: "salon-supplies", name: "Salon Equipment & Tools" },
+    ],
+  },
+  {
+    slug: "food",
+    name: "Groceries, Rice & Food",
+    icon: "Wheat",
+    hub: "Gujranwala",
+    subcategories: [
+      { slug: "basmati-rice", name: "Basmati, Sella & IRRI Rice" },
+      { slug: "flour-pulses-spices", name: "Flour, Pulses & Spices" },
+      { slug: "cooking-oil-ghee", name: "Cooking Oil & Banaspati Ghee" },
+      { slug: "tea-beverages-honey", name: "Tea, Beverages & Natural Honey" },
+      { slug: "dry-fruits-dates", name: "Dry Fruits, Nuts & Dates" },
+      { slug: "snacks-packaged", name: "Biscuits, Confectionery & Packaged Food" },
+      { slug: "pet-food-care", name: "Pet Food & Supplies" },
+    ],
+  },
+  {
+    slug: "agriculture",
+    name: "Agriculture & Fresh Produce",
+    icon: "Apple",
+    hub: "Multan",
+    subcategories: [
+      { slug: "fresh-fruits", name: "Fresh Mangoes, Citrus & Fruits" },
+      { slug: "seeds-fertilizers", name: "Seeds, Fertilizers & Crop Care" },
+      { slug: "farm-implements", name: "Tractors & Farm Implements" },
+      { slug: "irrigation-systems", name: "Drip & Solar Irrigation Systems" },
+      { slug: "livestock-feed", name: "Livestock & Poultry Feed" },
+    ],
+  },
+  {
+    slug: "home-decor",
+    name: "Home, Kitchen & Furniture",
+    icon: "Sofa",
+    hub: "Chiniot / Karachi",
+    subcategories: [
+      { slug: "rugs-carpets", name: "Hand-Knotted Rugs & Carpets" },
+      { slug: "home-office-furniture", name: "Home & Office Furniture" },
+      { slug: "cookware-dinnerware", name: "Cookware, Pots & Dinner Sets" },
+      { slug: "kitchen-utensils-storage", name: "Kitchen Utensils & Storage Boxes" },
+      { slug: "wall-art-decor", name: "Wall Art, Clocks & Home Decor" },
+      { slug: "garden-outdoor", name: "Garden, Pots & Outdoor Living" },
+    ],
+  },
+  {
+    slug: "minerals",
+    name: "Construction, Hardware & Minerals",
+    icon: "Gem",
+    hub: "Khewra / Gujranwala",
+    subcategories: [
+      { slug: "himalayan-salt", name: "Himalayan Pink Salt & Lamps" },
+      { slug: "marble-tiles", name: "Marble, Granite & Ceramic Tiles" },
+      { slug: "hand-power-tools", name: "Hand Tools & DIY Hardware" },
+      { slug: "sanitary-faucets", name: "Sanitary Ware, Valves & Faucets" },
+      { slug: "locks-hinges-fasteners", name: "Locks, Hinges, Bolts & Fasteners" },
+      { slug: "cement-steel-pipes", name: "Cement, Steel & PVC Pipes" },
+    ],
+  },
+  {
+    slug: "machinery",
+    name: "Industrial Machinery & Tools",
+    icon: "Wrench",
+    hub: "Gujranwala / Lahore",
+    subcategories: [
+      { slug: "power-tools-drills", name: "Drills, Grinders & Workshop Kits" },
+      { slug: "textile-garment-machines", name: "Textile, Embroidery & Sewing Machines" },
+      { slug: "packaging-sealing-machines", name: "Packaging, Filling & Sealing Machines" },
+      { slug: "food-processing-machines", name: "Food & Flour Processing Machinery" },
+      { slug: "cnc-welding-machines", name: "CNC, Laser & Welding Equipment" },
+      { slug: "pumps-compressors", name: "Water Pumps & Air Compressors" },
+    ],
+  },
+  {
+    slug: "automotive",
+    name: "Automotive & Motorbikes",
+    icon: "Car",
+    hub: "Karachi / Lahore",
+    subcategories: [
+      { slug: "motorbike-spare-parts", name: "Motorcycle Spare Parts & Chains" },
+      { slug: "helmets-riding-gear", name: "Helmets & Safety Riding Gear" },
+      { slug: "car-care-lubricants", name: "Engine Oils, Lubricants & Car Care" },
+      { slug: "tyres-batteries", name: "Tyres, Tubes & Auto Batteries" },
+      { slug: "car-electronics-lights", name: "LED Headlights, Audio & Dashcams" },
+      { slug: "car-accessories", name: "Seat Covers, Mats & Accessories" },
+    ],
+  },
+  {
+    slug: "packaging",
+    name: "Packaging, Printing & Office",
+    icon: "Package",
+    hub: "Karachi / Lahore",
+    subcategories: [
+      { slug: "corrugated-cartons", name: "Corrugated Shipping Boxes & Cartons" },
+      { slug: "courier-mailers-tapes", name: "Courier Flyers, Poly Bags & Tapes" },
+      { slug: "custom-labels-stickers", name: "Custom Labels, Hangtags & Stickers" },
+      { slug: "stationery-paper", name: "Paper Reams, Notebooks & Stationery" },
+      { slug: "disposable-food-packaging", name: "Disposable Cups & Food Containers" },
+    ],
+  },
+  {
+    slug: "baby-toys",
+    name: "Baby, Kids & Toys",
+    icon: "Baby",
+    hub: "Lahore / Karachi",
+    subcategories: [
+      { slug: "baby-diapers-wipes", name: "Baby Diapers, Wipes & Care" },
+      { slug: "baby-clothing-rompers", name: "Baby Clothing, Rompers & Sets" },
+      { slug: "strollers-cribs", name: "Strollers, Walkers & Cribs" },
+      { slug: "educational-wooden-toys", name: "Educational & Wooden Toys" },
+      { slug: "kids-shoes-school-bags", name: "Kids Footwear & School Bags" },
+    ],
+  },
 ];
 
 export const hubs = [
   { city: "Sialkot", known: "Sports goods & surgical tools" },
   { city: "Faisalabad", known: "Home textiles & yarn" },
-  { city: "Lahore", known: "Leather, apparel & furniture" },
-  { city: "Karachi", known: "Rugs, seafood & logistics" },
+  { city: "Lahore", known: "Electronics, leather & apparel" },
+  { city: "Karachi", known: "Auto parts, packaging & rugs" },
 ];
 
 export const payments = [
@@ -38,10 +257,37 @@ export function getShippingOption(id) {
   return SHIPPING_OPTIONS.find((item) => item.id === id) || SHIPPING_OPTIONS[1];
 }
 
-export const PHONE = /^(\+92|0)3\d{2}[- ]?\d{7}$/;
+export const PHONE = /^(?:(?:\+?92[- ]?\d(?:[- ]?\d){9})|(?:\d(?:[- ]?\d){10}))$/;
+
+export function sanitizeMobileInput(rawValue) {
+  const raw = String(rawValue ?? "");
+  let cleaned = "";
+  for (let i = 0; i < raw.length; i += 1) {
+    const ch = raw[i];
+    if (ch === "+" && i === 0) cleaned += ch;
+    else if ((ch >= "0" && ch <= "9") || ch === " " || ch === "-") cleaned += ch;
+  }
+  const maxDigits = cleaned.startsWith("+92") ? 12 : 11;
+  let digitCount = 0;
+  let result = "";
+  for (const ch of cleaned) {
+    if (ch >= "0" && ch <= "9") {
+      if (digitCount >= maxDigits) continue;
+      digitCount += 1;
+    }
+    result += ch;
+  }
+  return result;
+}
 
 export function categoryBySlug(slug) {
   return categories.find((category) => category.slug === slug);
+}
+
+export function subcategoryBySlug(categorySlug, subSlug) {
+  const cat = categoryBySlug(categorySlug);
+  if (!cat || !subSlug) return null;
+  return (cat.subcategories || []).find((sub) => sub.slug === subSlug) || null;
 }
 
 export function getSupplier(id) {
@@ -51,16 +297,32 @@ export function getSupplier(id) {
 export function filterProducts(
   list,
   supplierList,
-  { category, q, minPrice, maxPrice, maxMoq, city, verifiedOnly, sort } = {}
+  { category, sub, q, minPrice, maxPrice, maxMoq, city, verifiedOnly, sort } = {}
 ) {
   const query = q?.trim().toLowerCase();
   const minP = Number(minPrice) || 0;
   const maxP = Number(maxPrice) || 0;
   const moqLimit = Number(maxMoq) || 0;
   const cityFilter = city?.trim().toLowerCase();
+  const activeSub = category && sub ? subcategoryBySlug(category, sub) : null;
+  const subTerms = activeSub
+    ? activeSub.name
+        .toLowerCase()
+        .replace(/[^a-z0-9\s]/g, " ")
+        .split(/\s+/)
+        .filter((w) => w.length >= 3 && w !== "and")
+    : [];
 
   const filtered = list.filter((product) => {
     if (category && product.category !== category) return false;
+    if (sub) {
+      if (product.subcategory) {
+        if (product.subcategory !== sub) return false;
+      } else if (subTerms.length > 0) {
+        const text = `${product.title} ${product.description || ""}`.toLowerCase();
+        if (!subTerms.some((term) => text.includes(term))) return false;
+      }
+    }
     const supplier = supplierList.find((item) => item.id === product.supplierId);
     if (verifiedOnly && !supplier?.verified) return false;
     if (cityFilter && (supplier?.city || "").toLowerCase() !== cityFilter) return false;
@@ -109,12 +371,13 @@ export function quoteCart(lines, catalogProducts) {
   for (const line of lines) {
     const product = catalogProducts.find((item) => item.id === line.productId);
     if (!product) return { ok: false, error: "A product in your cart is no longer available" };
-    if (!line.isSample && line.quantity < product.moq) {
-      return { ok: false, error: `Minimum order for "${product.title}" is ${product.moq} ${product.unit}s` };
+    const safeQty = Math.floor(Number(line.quantity) || 0);
+    if (safeQty < 1) {
+      return { ok: false, error: `Quantity for "${product.title}" must be at least 1` };
     }
     const unitPrice = line.isSample
       ? Number(product.samplePrice) || priceForQty(product, 1)
-      : priceForQty(product, line.quantity);
+      : priceForQty(product, safeQty);
     priced.push({
       productId: product.id,
       title: line.isSample ? `${product.title} (Sample)` : product.title,
