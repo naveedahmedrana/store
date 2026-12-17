@@ -3,13 +3,14 @@ import { Link } from "react-router-dom";
 import { CircleCheck, FileText, FileUp, Users, X, Zap } from "lucide-react";
 import { Button, Field, Input, Textarea, useDocumentTitle } from "../components/ui";
 import { ALL_PAKISTAN_CITIES } from "../data/pakistanLocations";
-import { PHONE, categories, readUploadFile } from "../lib";
+import { PHONE, categories, readUploadFile, sanitizeMobileInput } from "../lib";
 import { useStore } from "../store";
 
 export default function RfqPage() {
-  const { user, postRfq, notify } = useStore();
+  const { postRfq, notify } = useStore();
   const [errors, setErrors] = useState({});
   const [done, setDone] = useState(false);
+  const [formKey, setFormKey] = useState(0);
   const [attachment, setAttachment] = useState(null);
   useDocumentTitle("Request for Quotation — store.pk");
 
@@ -33,11 +34,12 @@ export default function RfqPage() {
     if (!data.category) next.category = "Choose a category";
     if (!Number.isInteger(Number(data.quantity)) || Number(data.quantity) <= 0) next.quantity = "Enter a quantity";
     if (!data.city || data.city.trim().length < 2) next.city = "Select a delivery city";
-    if (!PHONE.test(String(data.phone).trim())) next.phone = "Enter a Pakistani mobile number, e.g. 0300 1234567";
+    if (!PHONE.test(String(data.phone).trim())) next.phone = "Enter an 11-digit mobile number, e.g. 03001234567";
     setErrors(next);
     if (Object.keys(next).length) return;
     postRfq({ ...data, attachment });
     setAttachment(null);
+    setFormKey((k) => k + 1);
     setDone(true);
     notify("Request posted", "Sellers will send quotes within 24 to 48 hours max.");
   }
@@ -70,7 +72,7 @@ export default function RfqPage() {
             </div>
           </div>
         ) : (
-          <form onSubmit={submit} className="space-y-5" noValidate>
+          <form key={formKey} onSubmit={submit} className="space-y-5" autoComplete="off" noValidate>
             <Field label="Product name" error={errors.product}>
               <Input name="product" placeholder="e.g. Cotton bed sheets, king size" />
             </Field>
@@ -88,12 +90,13 @@ export default function RfqPage() {
                 </select>
               </Field>
               <Field label="Quantity" error={errors.quantity}>
-                <Input name="quantity" type="number" min={1} placeholder="500" />
+                <Input name="quantity" type="number" min={1} defaultValue="" autoComplete="off" placeholder="" />
               </Field>
               <Field label="Delivery city" error={errors.city}>
                 <select
                   name="city"
-                  defaultValue={user?.city || ""}
+                  defaultValue=""
+                  autoComplete="off"
                   className="h-9 w-full rounded-md border border-input bg-transparent px-3 text-sm outline-none focus:border-primary"
                 >
                   <option value="" disabled>Select city</option>
@@ -103,7 +106,17 @@ export default function RfqPage() {
                 </select>
               </Field>
               <Field label="Mobile number" error={errors.phone}>
-                <Input name="phone" defaultValue={user?.phone || ""} placeholder="0300 1234567" />
+                <Input
+                  name="phone"
+                  type="tel"
+                  inputMode="tel"
+                  defaultValue=""
+                  autoComplete="off"
+                  placeholder=""
+                  onInput={(event) => {
+                    event.currentTarget.value = sanitizeMobileInput(event.currentTarget.value);
+                  }}
+                />
               </Field>
             </div>
             <Field label="Target unit price in PKR (optional)">
